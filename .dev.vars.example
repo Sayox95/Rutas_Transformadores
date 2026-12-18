@@ -1,0 +1,3 @@
+# Copiar a .dev.vars (no se sube al repositorio).
+# Llave de openrouteservice. Sin ella se usa el OSRM público.
+ORS_API_KEY=
