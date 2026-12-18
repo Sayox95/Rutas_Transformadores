@@ -63,6 +63,19 @@ describe('ruteo', () => {
     expect(r.status).toBe(400);
   });
 
+  it('rechaza cuerpos enormes sin validarlos', async () => {
+    const { cookie } = await s.crearCuenta('ana', ['utcd_rutas_usuario']);
+    const puntos = Array.from({ length: 20000 }, () => [15.5, -87.9]);
+    const r = await s.pedir(
+      'POST',
+      '/api/v1/ruteo/matriz',
+      { modo: 'vehiculo', puntos },
+      cookie,
+    );
+    expect(r.status).toBe(413);
+    expect(llamadas).toBe(0);
+  });
+
   it('la segunda consulta igual sale de la caché sin llamar al motor', async () => {
     const { cookie } = await s.crearCuenta('ana', ['utcd_rutas_usuario']);
     const a = await s.pedir('POST', '/api/v1/ruteo/matriz', pedido(), cookie);

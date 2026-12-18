@@ -40,14 +40,47 @@ export function errores(status: number, mensajes: string[]): Response {
   );
 }
 
+/** Tope del cuerpo: el pedido más grande (matriz de 100 puntos) ronda 5 KB. */
+export const MAX_CUERPO = 64 * 1024;
+
+const muyGrande = () => new ApiError(413, 'La petición es demasiado grande');
+
+/** Lee el cuerpo sin pasar del tope, para no validar listas enormes. */
+async function leerTexto(req: Request): Promise<string> {
+  if (Number(req.headers.get('Content-Length') ?? 0) > MAX_CUERPO)
+    throw muyGrande();
+  if (!req.body) return '';
+  const lector = req.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_CUERPO) {
+      await lector.cancel();
+      throw muyGrande();
+    }
+    partes.push(value);
+  }
+  const todo = new Uint8Array(total);
+  let i = 0;
+  for (const p of partes) {
+    todo.set(p, i);
+    i += p.byteLength;
+  }
+  return new TextDecoder().decode(todo);
+}
+
 /** Lee el cuerpo JSON y lo valida con el esquema; si no cumple, 400. */
 export async function leerJson<T extends z.ZodTypeAny>(
   req: Request,
   esquema: T,
 ): Promise<z.infer<T>> {
+  const texto = await leerTexto(req);
   let cuerpo: unknown;
   try {
-    cuerpo = await req.json();
+    cuerpo = JSON.parse(texto);
   } catch {
     throw new ApiError(400, 'Cuerpo de la petición no válido');
   }
