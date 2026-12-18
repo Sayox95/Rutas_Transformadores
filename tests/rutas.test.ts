@@ -16,6 +16,7 @@ import {
   proveedorEstimado,
   type ConfigPlan,
 } from '../shared/rutas/planificar';
+import { asignarBases } from '../shared/rutas/bases';
 import { construirPuntos } from '../shared/rutas/puntos';
 
 const CSV = `Tipo;ID_APOYO;ID_Transformador;CantidadClientes;Latitud;Longitud
@@ -327,9 +328,9 @@ describe('plan completo', () => {
     expect(plan.cuadrillas.reduce((s, c) => s + c.puntos, 0)).toBe(30);
   });
 
-  it('una base con pocas cuadrillas no se queda con más trabajo del que le toca', async () => {
-    // Todos los puntos están cerca de Cortés, que solo tiene 1 de 3 cuadrillas.
-    const puntos = zona(30, 15.84, -87.94, 0);
+  it('ninguna cuadrilla cruza al territorio de otra base aunque esa base tenga poca gente', async () => {
+    // Casi todo está cerca de Cortés, que solo tiene 1 de 3 cuadrillas.
+    const puntos = [...zona(45, 15.84, -87.94, 0), ...zona(5, 15.5, -88, 45)];
     const plan = await generarPlan(
       puntos,
       {
@@ -340,11 +341,32 @@ describe('plan completo', () => {
       },
       proveedorEstimado,
     );
-    const deCortes = plan.cuadrillas
-      .filter(c => c.base === 1)
-      .reduce((s, c) => s + c.puntos, 0);
-    expect(deCortes).toBeLessThanOrEqual(Math.ceil(30 * (1 / 3) * 1.1));
-    expect(plan.cuadrillas.reduce((s, c) => s + c.puntos, 0)).toBe(30);
+    for (const g of plan.grupos) {
+      const base = plan.cuadrillas[g.cuadrilla]!.base;
+      expect(base).toBe(g.puntos[0]!.lat > 15.7 ? 1 : 0);
+    }
+    expect(plan.avisos.join(' ')).toMatch(
+      /Cortés termina en \d+ días y SPS en 1: para equilibrar, pase cuadrillas de SPS a Cortés/,
+    );
+  });
+
+  it('los puntos de frontera pasan a la base con espacio', () => {
+    // Base A con 1 cuadrilla y B con 1; A tiene 6 puntos y B ninguno, pero
+    // 2 están justo a medio camino entre las dos.
+    const a = { nombre: 'A', lat: 15.5, lon: -88, cuadrillas: 1 };
+    const b = { nombre: 'B', lat: 15.5, lon: -87.9, cuadrillas: 1 };
+    const lugares = [
+      ...Array.from({ length: 4 }, () => ({
+        lat: 15.5,
+        lon: -88.01,
+        carga: 10,
+      })),
+      { lat: 15.5, lon: -87.951, carga: 10 },
+      { lat: 15.501, lon: -87.951, carga: 10 },
+    ];
+    const r = asignarBases(lugares, [a, b], false);
+    expect(r.slice(0, 4)).toEqual([0, 0, 0, 0]);
+    expect(r.slice(4)).toEqual([1, 1]);
   });
 
   it('en automático calcula las cuadrillas de cada base', async () => {

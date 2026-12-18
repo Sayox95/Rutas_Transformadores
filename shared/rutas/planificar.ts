@@ -214,6 +214,28 @@ export async function generarPlan(
       );
     }
   }
+  // Con cuadrillas fijas, avisar si una base termina mucho después que otra.
+  if (!config.automatico && bases.length > 1) {
+    const diasDe = bases
+      .map((b, bi) => ({
+        nombre: b.nombre,
+        dias: Math.max(
+          0,
+          ...cuadrillas.filter(c => c.base === bi).map(c => c.dias.length),
+        ),
+      }))
+      .filter(d => d.dias > 0);
+    const mas = diasDe.reduce((a, d) => (d.dias > a.dias ? d : a), diasDe[0]!);
+    const menos = diasDe.reduce(
+      (a, d) => (d.dias < a.dias ? d : a),
+      diasDe[0]!,
+    );
+    if (diasDe.length > 1 && mas.dias - menos.dias >= 2) {
+      avisos.add(
+        `${mas.nombre} termina en ${mas.dias} días y ${menos.nombre} en ${menos.dias}: para equilibrar, pase cuadrillas de ${menos.nombre} a ${mas.nombre}.`,
+      );
+    }
+  }
   if (config.automatico && calculadas.length) {
     const total = cuadrillas.length;
     avisos.add(
