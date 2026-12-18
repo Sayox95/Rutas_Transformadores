@@ -10,11 +10,12 @@ Guía paso a paso. Casi todo se hace **con clics** en páginas web:
 | **Terminal de su computadora**       | Solo una vez, para crear el primer administrador (paso 5) |
 
 No hace falta usar Git ni la terminal para nada más. Cada vez que se suba un
-cambio a la rama del sitio, Cloudflare vuelve a publicar solo.
+cambio a `main`, Cloudflare vuelve a publicar solo.
 
-> **La app anterior sigue funcionando.** Esta guía crea un sitio **nuevo**
-> (`utcd-rutas`) que publica la rama `claude/relaxed-goodall-gzssna`. No se
-> toca `main` ni el sitio viejo hasta que usted decida reemplazarlo (paso 7).
+> **Si la app anterior ya estaba publicada desde `main`:** ese sitio viejo
+> intentará publicar el código nuevo y fallará, pero Cloudflare deja en línea
+> su última versión buena. Esta guía crea un sitio **nuevo** (`utcd-rutas`);
+> el viejo se desconecta al final (paso 7).
 
 ---
 
@@ -35,11 +36,9 @@ No cree tablas: el sistema las crea solo.
 
 Navegador → **github.com/sayox95/rutas_transformadores**.
 
-1. Arriba a la izquierda, en el selector de ramas (dice `main`), elija
-   **`claude/relaxed-goodall-gzssna`**.
-2. Abra el archivo **`wrangler.toml`**.
-3. Clic en el **lápiz** (_Edit this file_).
-4. Busque esta línea:
+1. Abra el archivo **`wrangler.toml`**.
+2. Clic en el **lápiz** (_Edit this file_).
+3. Busque esta línea:
 
    ```toml
    database_id = "00000000-0000-0000-0000-000000000000"
@@ -47,8 +46,8 @@ Navegador → **github.com/sayox95/rutas_transformadores**.
 
    y cambie los ceros por el ID del paso 1, **dejando las comillas**.
 
-5. Botón verde **Commit changes…** → deje marcado _Commit directly to the
-   `claude/relaxed-goodall-gzssna` branch_ → **Commit changes**.
+4. Botón verde **Commit changes…** → deje marcado _Commit directly to the
+   `main` branch_ → **Commit changes**.
 
 > El Database ID no es una contraseña: sin acceso a su cuenta de Cloudflare no
 > sirve para nada. Si prefiere, se lo puede pasar a Claude para que lo suba.
@@ -64,14 +63,14 @@ Navegador → **dash.cloudflare.com**.
 3. Elija `sayox95/rutas_transformadores` → **Begin setup**.
 4. Llene así:
 
-   | Campo                  | Valor                           |
-   | ---------------------- | ------------------------------- |
-   | Project name           | `utcd-rutas`                    |
-   | Production branch      | `claude/relaxed-goodall-gzssna` |
-   | Framework preset       | `None`                          |
-   | Build command          | `npm run build`                 |
-   | Build output directory | `dist`                          |
-   | Root directory         | (vacío)                         |
+   | Campo                  | Valor           |
+   | ---------------------- | --------------- |
+   | Project name           | `utcd-rutas`    |
+   | Production branch      | `main`          |
+   | Framework preset       | `None`          |
+   | Build command          | `npm run build` |
+   | Build output directory | `dist`          |
+   | Root directory         | (vacío)         |
 
 5. **Save and Deploy**. La primera publicación tarda unos 2 o 3 minutos.
 6. Al terminar, Cloudflare muestra la dirección del sitio, algo como
@@ -120,15 +119,14 @@ por defecto. Cierre y vuelva a abrir cualquier terminal después de instalar.
 
 ### 5b. Descargar el proyecto
 
-**Sin Git (más fácil):** en github.com, con la rama
-`claude/relaxed-goodall-gzssna` elegida y **después** del paso 2, botón verde
+**Sin Git (más fácil):** en github.com, **después** del paso 2, botón verde
 **Code → Download ZIP**. Descomprima el ZIP, por ejemplo en
 `Documentos\rutas_transformadores`.
 
 **Con Git (si ya lo usa):**
 
 ```bash
-git clone -b claude/relaxed-goodall-gzssna https://github.com/sayox95/rutas_transformadores.git
+git clone https://github.com/sayox95/rutas_transformadores.git
 ```
 
 ### 5c. Abrir una terminal dentro de la carpeta
@@ -181,16 +179,11 @@ vez: la restablece.
 4. Otras personas piden cuenta desde **Solicitar cuenta**; usted las aprueba
    en **Usuarios**.
 
-## Paso 7. Más adelante: reemplazar la app anterior
+## Paso 7. Retirar el sitio anterior
 
-Cuando esté conforme:
-
-1. En GitHub, abra un _Pull request_ de `claude/relaxed-goodall-gzssna` hacia
-   `main` y fusiónelo.
-2. En Cloudflare: **utcd-rutas → Settings → Builds & deployments → Production
-   branch** → cámbiela a `main`.
-3. Desconecte o elimine el sitio viejo y, si quiere, pase su dominio al nuevo
-   en **utcd-rutas → Custom domains**.
+Cuando el nuevo funcione: **Workers & Pages** → el sitio viejo → **Settings**
+→ desconéctelo del repositorio o elimínelo. Si tenía un dominio propio, páselo
+al nuevo en **utcd-rutas → Custom domains**.
 
 ## Antes de usarlo en serio
 
