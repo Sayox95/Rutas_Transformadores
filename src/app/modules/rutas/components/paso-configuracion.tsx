@@ -182,15 +182,19 @@ export function PasoConfiguracion({
         </Seccion>
 
         <Seccion titulo="Tiempos">
-          <div className="grid grid-cols-2 gap-3">
-            <Campo
-              etiqueta={hayGrupos ? 'Min. por grupo' : 'Min. por parada'}
-              type="number"
-              min={0}
-              step={0.5}
-              inputMode="decimal"
-              {...register('minutosPorGrupo')}
-            />
+          <div className={hayGrupos ? 'grid grid-cols-2 gap-3' : ''}>
+            {/* Sin grupos, cada punto es su propia parada: basta un tiempo. */}
+            {hayGrupos && (
+              <Campo
+                etiqueta="Min. por grupo"
+                type="number"
+                min={0}
+                step={0.5}
+                inputMode="decimal"
+                {...register('minutosPorGrupo')}
+                ayuda="Estacionar y prepararse"
+              />
+            )}
             <Campo
               etiqueta="Min. por punto"
               type="number"
@@ -198,7 +202,7 @@ export function PasoConfiguracion({
               step={0.5}
               inputMode="decimal"
               {...register('minutosPorPunto')}
-              ayuda="Si el archivo no lo trae"
+              ayuda="Atender cada punto, si el archivo no trae su tiempo"
             />
           </div>
           <Campo

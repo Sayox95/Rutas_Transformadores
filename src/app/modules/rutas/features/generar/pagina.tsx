@@ -37,8 +37,8 @@ const CONFIG_INICIAL: DatosConfigRutas = {
   almuerzoInicio: '12:00',
   almuerzoMinutos: 60,
   sinFinDeSemana: true,
-  minutosPorGrupo: 2,
-  minutosPorPunto: 0,
+  minutosPorGrupo: 0,
+  minutosPorPunto: 10,
   factorTrafico: 1.5,
   caminataConMotor: false,
   trazados: true,
@@ -157,7 +157,7 @@ export default function PaginaGenerar() {
       diasObjetivo: d.diasObjetivo,
       maxCuadrillas: 50,
       valorPrincipal,
-      minutosPorGrupo: d.minutosPorGrupo,
+      minutosPorGrupo: hayGrupos ? d.minutosPorGrupo : 0,
       minutosPorPunto: d.minutosPorPunto,
       minutosPorUnidad: mapeo
         .filter(m => m.rol === 'sumar')
