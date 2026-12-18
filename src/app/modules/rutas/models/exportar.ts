@@ -8,6 +8,23 @@ export interface Encabezados {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Con varias bases, agrega la columna «Base» después de «Cuadrilla». */
+function conBase(
+  plan: Plan,
+  t: { titulos: string[]; filas: (string | number)[][] },
+  baseDeFila: number[],
+) {
+  if (plan.bases.length < 2) return t;
+  return {
+    titulos: [t.titulos[0]!, 'Base', ...t.titulos.slice(1)],
+    filas: t.filas.map((f, i) => [
+      f[0]!,
+      plan.bases[baseDeFila[i]!]?.nombre ?? '',
+      ...f.slice(1),
+    ]),
+  };
+}
+
 /** Filas de paradas en orden de visita: una por punto. */
 export function filasParadas(plan: Plan, enc: Encabezados) {
   const titulos = [
@@ -28,6 +45,7 @@ export function filasParadas(plan: Plan, enc: Encabezados) {
     ...enc.mostrar,
   ];
   const filas: (string | number)[][] = [];
+  const baseDeFila: number[] = [];
   for (const c of plan.cuadrillas) {
     for (const d of c.dias) {
       d.paradas.forEach((p, orden) => {
@@ -38,6 +56,7 @@ export function filasParadas(plan: Plan, enc: Encabezados) {
         );
         visita.forEach((ip, k) => {
           const pt = g.puntos[ip]!;
+          baseDeFila.push(c.base);
           filas.push([
             c.nombre,
             d.numero,
@@ -59,7 +78,7 @@ export function filasParadas(plan: Plan, enc: Encabezados) {
       });
     }
   }
-  return { titulos, filas };
+  return conBase(plan, { titulos, filas }, baseDeFila);
 }
 
 /** Resumen por cuadrilla y día con los totales de cada columna sumada. */
@@ -75,9 +94,11 @@ export function filasResumen(plan: Plan, enc: Encabezados) {
     ...enc.sumar.map(s => `Total ${s}`),
   ];
   const filas: (string | number)[][] = [];
+  const baseDeFila: number[] = [];
   for (const c of plan.cuadrillas) {
     for (const d of c.dias) {
       const grupos = d.paradas.map(p => plan.grupos[p.grupo]!);
+      baseDeFila.push(c.base);
       filas.push([
         c.nombre,
         d.numero,
@@ -91,6 +112,7 @@ export function filasResumen(plan: Plan, enc: Encabezados) {
         ),
       ]);
     }
+    baseDeFila.push(c.base);
     filas.push([
       c.nombre,
       'Total',
@@ -102,7 +124,27 @@ export function filasResumen(plan: Plan, enc: Encabezados) {
       ...c.sumas.map(r2),
     ]);
   }
-  return { titulos, filas };
+  // Totales por base, si hay varias.
+  if (plan.bases.length > 1) {
+    plan.bases.forEach((_b, bi) => {
+      const suyas = plan.cuadrillas.filter(c => c.base === bi);
+      if (!suyas.length) return;
+      baseDeFila.push(bi);
+      filas.push([
+        `${suyas.length} cuadrilla${suyas.length === 1 ? '' : 's'}`,
+        'Total base',
+        '',
+        '',
+        '',
+        suyas.reduce((s, c) => s + c.grupos.length, 0),
+        suyas.reduce((s, c) => s + c.puntos, 0),
+        ...enc.sumar.map((_, i) =>
+          r2(suyas.reduce((s, c) => s + (c.sumas[i] ?? 0), 0)),
+        ),
+      ]);
+    });
+  }
+  return conBase(plan, { titulos, filas }, baseDeFila);
 }
 
 function nombreSalida(original: string, ext: string) {

@@ -6,7 +6,6 @@ import { aHora } from '@shared/rutas/fechas';
 
 interface Props {
   plan: Plan;
-  base: { lat: number; lon: number };
   visibles: Set<number>;
   diaElegido: number | null;
   titulosSumar: string[];
@@ -15,22 +14,17 @@ interface Props {
 const escapar = (s: string) =>
   s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-/** Mapa del resultado: base, paradas por cuadrilla, puntos a pie y trazados. */
-export function Mapa({
-  plan,
-  base,
-  visibles,
-  diaElegido,
-  titulosSumar,
-}: Props) {
+/** Mapa del resultado: bases, paradas por cuadrilla, puntos a pie y trazados. */
+export function Mapa({ plan, visibles, diaElegido, titulosSumar }: Props) {
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capa = useRef<L.LayerGroup | null>(null);
 
+  const inicio = plan.bases[0]!;
   useEffect(() => {
     if (!div.current || mapa.current) return;
     const m = L.map(div.current, { preferCanvas: true }).setView(
-      [base.lat, base.lon],
+      [inicio.lat, inicio.lon],
       13,
     );
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -47,25 +41,37 @@ export function Mapa({
       m.remove();
       mapa.current = null;
     };
-  }, [base.lat, base.lon]);
+    // Solo al montar: después el encuadre lo hace el efecto de abajo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const m = mapa.current;
     const g = capa.current;
     if (!m || !g) return;
     g.clearLayers();
-    const limites = L.latLngBounds([[base.lat, base.lon]]);
-    L.marker([base.lat, base.lon], {
-      icon: L.divIcon({
-        className: '',
-        html: '<div style="width:26px;height:26px;border-radius:8px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 1px 4px #0005">🏠</div>',
-        iconSize: [26, 26],
-        iconAnchor: [13, 13],
-      }),
-      zIndexOffset: 1000,
-    })
-      .bindPopup('<b>Base</b>')
-      .addTo(g);
+    const varias = plan.bases.length > 1;
+    const limites = L.latLngBounds([]);
+    plan.bases.forEach((b, bi) => {
+      // Una base sin cuadrillas visibles no se muestra (si hay varias).
+      if (
+        varias &&
+        !plan.cuadrillas.some(c => c.base === bi && visibles.has(c.indice))
+      )
+        return;
+      limites.extend([b.lat, b.lon]);
+      L.marker([b.lat, b.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div style="width:26px;height:26px;border-radius:8px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 1px 4px #0005">🏠</div>',
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+        }),
+        zIndexOffset: 1000,
+      })
+        .bindPopup(`<b>${escapar(b.nombre)}</b>`)
+        .addTo(g);
+    });
 
     for (const c of plan.cuadrillas) {
       if (!visibles.has(c.indice)) continue;
@@ -133,8 +139,9 @@ export function Mapa({
         });
       });
     }
-    m.fitBounds(limites, { padding: [30, 30], maxZoom: 16 });
-  }, [plan, base.lat, base.lon, visibles, diaElegido, titulosSumar]);
+    if (limites.isValid())
+      m.fitBounds(limites, { padding: [30, 30], maxZoom: 16 });
+  }, [plan, visibles, diaElegido, titulosSumar]);
 
   return <div ref={div} className="h-full min-h-[320px] w-full rounded-2xl" />;
 }

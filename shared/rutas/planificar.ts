@@ -1,5 +1,6 @@
 import type { ModoRuteo } from '../constantes';
 import { colorCuadrilla, nombreCuadrilla } from './colores';
+import { asignarBases, type Base } from './bases';
 import { armarCronograma, type ConfigJornada, type Dia } from './cronograma';
 import { matrizEstimada } from './geo';
 import { construirGrupos, minutosServicio, type Grupo } from './grupos';
@@ -31,9 +32,10 @@ export const proveedorEstimado: ProveedorRuteo = {
 };
 
 export interface ConfigPlan {
-  base: { lat: number; lon: number };
-  /** Número fijo de cuadrillas, o 0 para calcularlo con `diasObjetivo`. */
-  cuadrillas: number;
+  /** Bases de salida; cada una con sus cuadrillas si no es automático. */
+  bases: Base[];
+  /** Calcula las cuadrillas de cada base para terminar en `diasObjetivo`. */
+  automatico: boolean;
   diasObjetivo: number;
   maxCuadrillas: number;
   valorPrincipal: string;
@@ -60,6 +62,8 @@ export interface GrupoPlan extends Grupo {
 
 export interface CuadrillaPlan {
   indice: number;
+  /** Índice en `Plan.bases`. */
+  base: number;
   nombre: string;
   color: string;
   /** Grupos en orden de visita. */
@@ -75,6 +79,7 @@ export interface CuadrillaPlan {
 }
 
 export interface Plan {
+  bases: Base[];
   grupos: GrupoPlan[];
   cuadrillas: CuadrillaPlan[];
   sumas: number[];
@@ -98,7 +103,6 @@ export async function generarPlan(
   avance: Avance = () => {},
 ): Promise<Plan> {
   const avisos = new Set<string>();
-  const base: Coord = [config.base.lat, config.base.lon];
   const nSumas = puntos[0]?.sumas.length ?? 0;
 
   avance(5, 'Agrupando puntos…');
@@ -143,139 +147,83 @@ export async function generarPlan(
     carga: servicio[i]!,
   }));
 
-  // Cuántas cuadrillas.
-  let k = Math.max(1, Math.min(config.cuadrillas, grupos.length));
-  if (!config.cuadrillas) {
-    avance(42, 'Calculando cuántas cuadrillas hacen falta…');
-    k = cuadrillasNecesarias(lugares, servicio, base, config);
-    avisos.add(
-      `Se calcularon ${k} cuadrilla${k === 1 ? '' : 's'} para terminar en ${config.diasObjetivo} día${config.diasObjetivo === 1 ? '' : 's'}.`,
-    );
-  }
-
-  avance(45, 'Repartiendo entre cuadrillas…');
-  const asignacion = repartir(lugares, k);
+  avance(42, 'Repartiendo entre bases…');
+  const bases = config.bases;
+  const baseDe = asignarBases(lugares, bases, config.automatico);
 
   const gruposPlan: GrupoPlan[] = grupos.map((g, i) => ({
     ...g,
     ordenCaminata: caminatas[i]!.orden,
     caminataMin: caminatas[i]!.minutos,
     servicioMin: servicio[i]!,
-    cuadrilla: asignacion[i]!,
+    cuadrilla: 0,
     dia: 0,
     llegada: 0,
     salida: 0,
   }));
 
   const cuadrillas: CuadrillaPlan[] = [];
-  for (let c = 0; c < k; c++) {
-    const miembros = gruposPlan.flatMap((_, i) =>
-      asignacion[i] === c ? [i] : [],
-    );
-    if (!miembros.length) continue;
-    avance(
-      48 + Math.round((c / k) * 40),
-      `Ordenando la ruta de ${nombreCuadrilla(cuadrillas.length)}…`,
-    );
-    const coords: Coord[] = [
-      base,
-      ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
-    ];
-    const m = await proveedor.matriz('vehiculo', coords);
-    if (m.estimada)
-      avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
-    const viaje = m.segundos.map(f =>
-      f.map(s => (s / 60) * config.factorTrafico),
-    );
-    const recorrido = recorridoCerrado(
-      viaje,
-      0,
-      coords.map((_, i) => i),
-    );
-    const ordenLocal = recorrido.slice(1, -1);
-    const orden = ordenLocal.map(l => miembros[l - 1]!);
-    const lugarDe: number[] = [];
-    miembros.forEach((g, l) => (lugarDe[g] = l + 1));
-    const dias = armarCronograma(
-      orden,
-      lugarDe,
-      viaje,
-      servicio,
-      config.jornada,
-    );
-    if (dias.some(d => d.excede)) {
-      avisos.add(
-        'Hay grupos que no caben en una jornada: revise el horario o los tiempos.',
+  const calculadas: string[] = [];
+  for (let b = 0; b < bases.length; b++) {
+    const base = bases[b]!;
+    const indices = lugares.flatMap((_, i) => (baseDe[i] === b ? [i] : []));
+    if (!indices.length) {
+      if (bases.length > 1 && (config.automatico || base.cuadrillas > 0))
+        avisos.add(`${base.nombre}: ningún punto le quedó cerca.`);
+      continue;
+    }
+    const coordBase: Coord = [base.lat, base.lon];
+    const sub = indices.map(i => lugares[i]!);
+    let k = Math.max(1, Math.min(base.cuadrillas, indices.length));
+    if (config.automatico) {
+      avance(
+        44 + Math.round((b / bases.length) * 4),
+        `Calculando cuadrillas de ${base.nombre}…`,
+      );
+      k = cuadrillasNecesarias(
+        sub,
+        indices.map(i => servicio[i]!),
+        coordBase,
+        config,
+      );
+      calculadas.push(bases.length > 1 ? `${k} en ${base.nombre}` : String(k));
+    }
+
+    const asignacion = repartir(sub, k);
+    for (let c = 0; c < k; c++) {
+      const miembros = indices.filter((_, j) => asignacion[j] === c);
+      if (!miembros.length) continue;
+      avance(
+        48 + Math.round(((b + c / k) / bases.length) * 40),
+        `Ordenando la ruta de ${nombreCuadrilla(cuadrillas.length)}…`,
+      );
+      cuadrillas.push(
+        await armarCuadrilla(
+          cuadrillas.length,
+          b,
+          coordBase,
+          miembros,
+          lugares,
+          servicio,
+          gruposPlan,
+          nSumas,
+          config,
+          proveedor,
+          avisos,
+        ),
       );
     }
-
-    let metros = 0;
-    let minutosViaje = 0;
-    for (const d of dias) {
-      let prev = 0;
-      for (const p of d.paradas) {
-        const g = gruposPlan[p.grupo]!;
-        g.dia = d.numero;
-        g.llegada = p.llegada;
-        g.salida = p.salida;
-        metros += m.metros[prev]![lugarDe[p.grupo]!]!;
-        minutosViaje += p.viajeMin;
-        prev = lugarDe[p.grupo]!;
-      }
-      metros += m.metros[prev]![0]!;
-      minutosViaje += viaje[prev]![0]!;
-    }
-
-    const trazados: Coord[][] = [];
-    if (config.trazados) {
-      for (const d of dias) {
-        const secuencia: Coord[] = [
-          base,
-          ...d.paradas.map(p => coords[lugarDe[p.grupo]!]!),
-          base,
-        ];
-        const t = await proveedor.trazado('vehiculo', secuencia);
-        if (t.estimado)
-          avisos.add('Algunos trazados se muestran en línea recta.');
-        trazados.push(t.geometria);
-      }
-    } else {
-      for (const d of dias) {
-        trazados.push([
-          base,
-          ...d.paradas.map(p => coords[lugarDe[p.grupo]!]!),
-          base,
-        ]);
-      }
-    }
-
-    cuadrillas.push({
-      indice: cuadrillas.length,
-      nombre: nombreCuadrilla(cuadrillas.length),
-      color: colorCuadrilla(cuadrillas.length),
-      grupos: orden,
-      dias,
-      sumas: sumarVectores(
-        orden.map(g => gruposPlan[g]!.sumas),
-        nSumas,
-      ),
-      puntos: orden.reduce((s, g) => s + gruposPlan[g]!.puntos.length, 0),
-      minutosServicio: orden.reduce((s, g) => s + servicio[g]!, 0),
-      minutosViaje,
-      kmVehiculo: metros / 1000,
-      trazados,
-    });
   }
-  // La cuadrilla del grupo pasa a ser su posición final (sin huecos).
-  const final = new Map<number, number>();
-  let n = 0;
-  for (let c = 0; c < k; c++) {
-    if (asignacion.includes(c)) final.set(c, n++);
+  if (config.automatico && calculadas.length) {
+    const total = cuadrillas.length;
+    avisos.add(
+      `Se calcularon ${bases.length > 1 ? `${total} cuadrilla${total === 1 ? '' : 's'} (${calculadas.join(', ')})` : `${total} cuadrilla${total === 1 ? '' : 's'}`} para terminar en ${config.diasObjetivo} día${config.diasObjetivo === 1 ? '' : 's'}.`,
+    );
   }
-  gruposPlan.forEach(g => (g.cuadrilla = final.get(g.cuadrilla) ?? 0));
 
   avance(100, 'Listo');
   return {
+    bases,
     grupos: gruposPlan,
     cuadrillas,
     sumas: sumarVectores(
@@ -284,6 +232,98 @@ export async function generarPlan(
     ),
     dias: Math.max(0, ...cuadrillas.map(c => c.dias.length)),
     avisos: [...avisos],
+  };
+}
+
+/** Ordena la ruta de una cuadrilla, arma su cronograma y su trazado. */
+async function armarCuadrilla(
+  indice: number,
+  base: number,
+  coordBase: Coord,
+  miembros: number[],
+  lugares: { lat: number; lon: number }[],
+  servicio: number[],
+  gruposPlan: GrupoPlan[],
+  nSumas: number,
+  config: ConfigPlan,
+  proveedor: ProveedorRuteo,
+  avisos: Set<string>,
+): Promise<CuadrillaPlan> {
+  const coords: Coord[] = [
+    coordBase,
+    ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
+  ];
+  const m = await proveedor.matriz('vehiculo', coords);
+  if (m.estimada)
+    avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
+  const viaje = m.segundos.map(f =>
+    f.map(s => (s / 60) * config.factorTrafico),
+  );
+  const recorrido = recorridoCerrado(
+    viaje,
+    0,
+    coords.map((_, i) => i),
+  );
+  const orden = recorrido.slice(1, -1).map(l => miembros[l - 1]!);
+  const lugarDe: number[] = [];
+  miembros.forEach((g, l) => (lugarDe[g] = l + 1));
+  const dias = armarCronograma(orden, lugarDe, viaje, servicio, config.jornada);
+  if (dias.some(d => d.excede)) {
+    avisos.add(
+      'Hay grupos que no caben en una jornada: revise el horario o los tiempos.',
+    );
+  }
+
+  let metros = 0;
+  let minutosViaje = 0;
+  for (const d of dias) {
+    let prev = 0;
+    for (const p of d.paradas) {
+      const g = gruposPlan[p.grupo]!;
+      g.cuadrilla = indice;
+      g.dia = d.numero;
+      g.llegada = p.llegada;
+      g.salida = p.salida;
+      metros += m.metros[prev]![lugarDe[p.grupo]!]!;
+      minutosViaje += p.viajeMin;
+      prev = lugarDe[p.grupo]!;
+    }
+    metros += m.metros[prev]![0]!;
+    minutosViaje += viaje[prev]![0]!;
+  }
+
+  const trazados: Coord[][] = [];
+  for (const d of dias) {
+    const secuencia: Coord[] = [
+      coordBase,
+      ...d.paradas.map(p => coords[lugarDe[p.grupo]!]!),
+      coordBase,
+    ];
+    if (!config.trazados) {
+      trazados.push(secuencia);
+      continue;
+    }
+    const t = await proveedor.trazado('vehiculo', secuencia);
+    if (t.estimado) avisos.add('Algunos trazados se muestran en línea recta.');
+    trazados.push(t.geometria);
+  }
+
+  return {
+    indice,
+    base,
+    nombre: nombreCuadrilla(indice),
+    color: colorCuadrilla(indice),
+    grupos: orden,
+    dias,
+    sumas: sumarVectores(
+      orden.map(g => gruposPlan[g]!.sumas),
+      nSumas,
+    ),
+    puntos: orden.reduce((s, g) => s + gruposPlan[g]!.puntos.length, 0),
+    minutosServicio: orden.reduce((s, g) => s + servicio[g]!, 0),
+    minutosViaje,
+    kmVehiculo: metros / 1000,
+    trazados,
   };
 }
 

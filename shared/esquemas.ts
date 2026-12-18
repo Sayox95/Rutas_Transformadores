@@ -142,18 +142,31 @@ export type DatosRutasGeneradas = z.infer<typeof esquemaRutasGeneradas>;
 const hora = z.string().regex(/^\d{2}:\d{2}$/, 'Hora no válida');
 
 /** Configuración de un cálculo de rutas (solo vive en el navegador). */
+export const esquemaBase = z.object({
+  nombre: z.string().trim().min(1, 'Requerido').max(60, 'Máximo 60 caracteres'),
+  lat: z.coerce
+    .number({ invalid_type_error: 'Requerido' })
+    .min(LIMITES_COORDENADAS.latMin, 'Fuera de Honduras')
+    .max(LIMITES_COORDENADAS.latMax, 'Fuera de Honduras'),
+  lon: z.coerce
+    .number({ invalid_type_error: 'Requerido' })
+    .min(LIMITES_COORDENADAS.lonMin, 'Fuera de Honduras')
+    .max(LIMITES_COORDENADAS.lonMax, 'Fuera de Honduras'),
+  cuadrillas: z.coerce
+    .number({ invalid_type_error: 'Requerido' })
+    .int('Número entero')
+    .min(0, 'Mínimo 0')
+    .max(50, 'Máximo 50'),
+});
+
+/** Configuración de un cálculo de rutas (solo vive en el navegador). */
 export const esquemaConfigRutas = z
   .object({
-    baseLat: z.coerce
-      .number({ invalid_type_error: 'Requerido' })
-      .min(LIMITES_COORDENADAS.latMin, 'Fuera de Honduras')
-      .max(LIMITES_COORDENADAS.latMax, 'Fuera de Honduras'),
-    baseLon: z.coerce
-      .number({ invalid_type_error: 'Requerido' })
-      .min(LIMITES_COORDENADAS.lonMin, 'Fuera de Honduras')
-      .max(LIMITES_COORDENADAS.lonMax, 'Fuera de Honduras'),
+    bases: z
+      .array(esquemaBase)
+      .min(1, 'Agregue al menos una base')
+      .max(20, 'Máximo 20 bases'),
     automatico: z.boolean(),
-    cuadrillas: z.coerce.number().int().min(1, 'Mínimo 1').max(50, 'Máximo 50'),
     diasObjetivo: z.coerce
       .number()
       .int()
@@ -175,5 +188,13 @@ export const esquemaConfigRutas = z
   .refine(d => d.fin > d.inicio, {
     message: 'Debe ser después del inicio',
     path: ['fin'],
-  });
+  })
+  .refine(d => d.automatico || d.bases.some(b => b.cuadrillas > 0), {
+    message: 'Al menos una base debe tener cuadrillas',
+    path: ['bases'],
+  })
+  .refine(
+    d => d.automatico || d.bases.reduce((s, b) => s + b.cuadrillas, 0) <= 50,
+    { message: 'Máximo 50 cuadrillas en total', path: ['bases'] },
+  );
 export type DatosConfigRutas = z.infer<typeof esquemaConfigRutas>;

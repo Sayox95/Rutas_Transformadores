@@ -24,7 +24,6 @@ const Mapa = lazy(() => import('./mapa').then(m => ({ default: m.Mapa })));
 
 interface Props {
   plan: Plan;
-  base: { lat: number; lon: number };
   encabezados: Encabezados;
   archivo: string;
   alVolver: () => void;
@@ -34,7 +33,6 @@ interface Props {
 /** Resultado: totales, mapa, rutas por cuadrilla y cronograma por día. */
 export function Resultado({
   plan,
-  base,
   encabezados,
   archivo,
   alVolver,
@@ -174,7 +172,6 @@ export function Resultado({
             <Suspense fallback={<Esqueleto filas={1} alto="h-full" />}>
               <Mapa
                 plan={plan}
-                base={base}
                 visibles={visibles}
                 diaElegido={dia}
                 titulosSumar={titulosSumar}
@@ -203,6 +200,12 @@ export function Resultado({
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">
                     {c.nombre}
+                    {plan.bases.length > 1 && (
+                      <span className="font-normal text-slate-500">
+                        {' '}
+                        · {plan.bases[c.base]?.nombre}
+                      </span>
+                    )}
                   </span>
                   <span className="block text-xs text-slate-500">
                     {c.dias.length} día{c.dias.length === 1 ? '' : 's'} ·{' '}

@@ -226,8 +226,8 @@ describe('cronograma', () => {
 
 describe('plan completo', () => {
   const config: ConfigPlan = {
-    base: { lat: 15.488, lon: -87.98 },
-    cuadrillas: 2,
+    bases: [{ nombre: 'Base 1', lat: 15.488, lon: -87.98, cuadrillas: 2 }],
+    automatico: false,
     diasObjetivo: 1,
     maxCuadrillas: 10,
     valorPrincipal: 'Transformador',
@@ -277,7 +277,7 @@ describe('plan completo', () => {
       puntos,
       {
         ...config,
-        cuadrillas: 0,
+        automatico: true,
         diasObjetivo: 2,
         valorPrincipal: '',
         minutosPorUnidad: [],
@@ -286,5 +286,86 @@ describe('plan completo', () => {
     );
     expect(plan.dias).toBeLessThanOrEqual(2);
     expect(plan.cuadrillas.length).toBeGreaterThanOrEqual(3);
+  });
+
+  // Dos zonas: SPS (15.50, -88.00) y Puerto Cortés (15.84, -87.94).
+  const zona = (n: number, lat: number, lon: number, desde: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      fila: desde + i + 1,
+      id: `P${desde + i}`,
+      nombre: '',
+      lat: lat + (i % 5) * 0.004,
+      lon: lon + Math.floor(i / 5) * 0.004,
+      grupo: '',
+      tipo: '',
+      tiempoMin: 30,
+      sumas: [],
+      mostrar: [],
+    }));
+  const sps = { nombre: 'SPS', lat: 15.5, lon: -88.02, cuadrillas: 2 };
+  const cortes = { nombre: 'Cortés', lat: 15.845, lon: -87.95, cuadrillas: 1 };
+
+  it('con varias bases, cada cuadrilla sale de la base cercana a sus puntos', async () => {
+    const puntos = [...zona(20, 15.5, -88, 0), ...zona(10, 15.84, -87.94, 20)];
+    const plan = await generarPlan(
+      puntos,
+      {
+        ...config,
+        bases: [sps, cortes],
+        valorPrincipal: '',
+        minutosPorUnidad: [],
+      },
+      proveedorEstimado,
+    );
+    expect(plan.bases).toHaveLength(2);
+    expect(plan.cuadrillas.filter(c => c.base === 0)).toHaveLength(2);
+    expect(plan.cuadrillas.filter(c => c.base === 1)).toHaveLength(1);
+    for (const g of plan.grupos) {
+      const base = plan.cuadrillas[g.cuadrilla]!.base;
+      expect(base).toBe(g.puntos[0]!.lat > 15.7 ? 1 : 0);
+    }
+    expect(plan.cuadrillas.reduce((s, c) => s + c.puntos, 0)).toBe(30);
+  });
+
+  it('una base con pocas cuadrillas no se queda con más trabajo del que le toca', async () => {
+    // Todos los puntos están cerca de Cortés, que solo tiene 1 de 3 cuadrillas.
+    const puntos = zona(30, 15.84, -87.94, 0);
+    const plan = await generarPlan(
+      puntos,
+      {
+        ...config,
+        bases: [sps, cortes],
+        valorPrincipal: '',
+        minutosPorUnidad: [],
+      },
+      proveedorEstimado,
+    );
+    const deCortes = plan.cuadrillas
+      .filter(c => c.base === 1)
+      .reduce((s, c) => s + c.puntos, 0);
+    expect(deCortes).toBeLessThanOrEqual(Math.ceil(30 * (1 / 3) * 1.1));
+    expect(plan.cuadrillas.reduce((s, c) => s + c.puntos, 0)).toBe(30);
+  });
+
+  it('en automático calcula las cuadrillas de cada base', async () => {
+    const puntos = [...zona(30, 15.5, -88, 0), ...zona(5, 15.84, -87.94, 30)];
+    const plan = await generarPlan(
+      puntos,
+      {
+        ...config,
+        bases: [sps, cortes],
+        automatico: true,
+        diasObjetivo: 1,
+        valorPrincipal: '',
+        minutosPorUnidad: [],
+      },
+      proveedorEstimado,
+    );
+    const enSps = plan.cuadrillas.filter(c => c.base === 0).length;
+    const enCortes = plan.cuadrillas.filter(c => c.base === 1).length;
+    expect(enSps).toBeGreaterThan(enCortes);
+    expect(enCortes).toBeGreaterThanOrEqual(1);
+    expect(plan.dias).toBeLessThanOrEqual(1);
+    expect(plan.avisos.join(' ')).toMatch(/en SPS.*en Cortés/);
   });
 });

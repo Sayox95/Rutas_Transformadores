@@ -25,10 +25,8 @@ const CLAVE_CONFIG = 'utcd_rutas_config';
 const CLAVE_MAPEOS = 'utcd_rutas_mapeos';
 
 const CONFIG_INICIAL: DatosConfigRutas = {
-  baseLat: 15.488029,
-  baseLon: -87.979872,
+  bases: [{ nombre: 'Base 1', lat: 15.488029, lon: -87.979872, cuadrillas: 2 }],
   automatico: false,
-  cuadrillas: 2,
   diasObjetivo: 5,
   fechaInicio: hoy(),
   inicio: '07:00',
@@ -56,6 +54,33 @@ function leerLocal<T>(clave: string, def: T): T {
   }
 }
 
+/** Configuración recordada; la de una sola base pasa a la lista de bases. */
+function configRecordada(): DatosConfigRutas {
+  const c = leerLocal<
+    DatosConfigRutas & {
+      baseLat?: number;
+      baseLon?: number;
+      cuadrillas?: number;
+    }
+  >(CLAVE_CONFIG, CONFIG_INICIAL);
+  const { baseLat, baseLon, cuadrillas, ...resto } = c;
+  if (
+    baseLat !== undefined &&
+    baseLon !== undefined &&
+    c.bases === CONFIG_INICIAL.bases
+  ) {
+    resto.bases = [
+      {
+        nombre: 'Base 1',
+        lat: baseLat,
+        lon: baseLon,
+        cuadrillas: cuadrillas ?? 1,
+      },
+    ];
+  }
+  return { ...resto, fechaInicio: hoy() };
+}
+
 export default function PaginaGenerar() {
   const confirmar = useConfirmar();
   const [paso, setPaso] = useState(0);
@@ -65,10 +90,7 @@ export default function PaginaGenerar() {
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [mapeo, setMapeo] = useState<Mapeo>([]);
   const [valorPrincipal, setValorPrincipal] = useState('');
-  const [config, setConfig] = useState<DatosConfigRutas>(() => ({
-    ...leerLocal(CLAVE_CONFIG, CONFIG_INICIAL),
-    fechaInicio: hoy(),
-  }));
+  const [config, setConfig] = useState<DatosConfigRutas>(configRecordada);
   const { generar, avance, plan, error, limpiar } = useGenerarRutas();
 
   // Con un archivo cargado: avisar antes de salir y no actualizar la app.
@@ -152,8 +174,8 @@ export default function PaginaGenerar() {
     const { fechaInicio: _f, ...recordar } = d;
     localStorage.setItem(CLAVE_CONFIG, JSON.stringify(recordar));
     const plano: ConfigPlan = {
-      base: { lat: d.baseLat, lon: d.baseLon },
-      cuadrillas: d.automatico ? 0 : d.cuadrillas,
+      bases: d.bases,
+      automatico: d.automatico,
       diasObjetivo: d.diasObjetivo,
       maxCuadrillas: 50,
       valorPrincipal,
@@ -323,7 +345,6 @@ export default function PaginaGenerar() {
           {plan && !avance && archivo && (
             <Resultado
               plan={plan}
-              base={{ lat: config.baseLat, lon: config.baseLon }}
               encabezados={encabezados}
               archivo={archivo.nombre}
               alVolver={() => setPaso(2)}

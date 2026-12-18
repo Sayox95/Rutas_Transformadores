@@ -37,6 +37,12 @@ Se construye con los **lineamientos UTCD para la nube** (skill
 - **Grupo** junta puntos que se visitan a pie; el vehículo para en el punto
   principal (valor elegido de **Tipo**, o el más central).
 - El reparto entre cuadrillas equilibra horas de trabajo.
+- **Bases de salida**: una o varias, cada una con sus cuadrillas fijas. Cada
+  punto va a la base más cercana sin pasar de su parte del trabajo
+  (proporcional a sus cuadrillas, +10 %); dentro de cada base se reparte entre
+  sus cuadrillas. En **automático** cada punto va a su base más cercana y cada
+  base calcula cuántas cuadrillas necesita para terminar en los días pedidos.
+  Cada cuadrilla sale de su base y vuelve a ella.
 - Coordenadas válidas: Honduras (latitud 12 a 17, longitud −90 a −83).
 - En el navegador solo se recuerdan la configuración y el mapeo de columnas
   (nunca datos del archivo).
