@@ -7,7 +7,10 @@ import { PermisosRutas } from './permisos';
 export const rutasRutas = [
   ruta('POST', '/api/v1/rutas/generadas', [PermisosRutas.Generar], async ctx =>
     json(
-      await registrarGeneracion(ctx, await leerJson(ctx.req, esquemaRutasGeneradas)),
+      await registrarGeneracion(
+        ctx,
+        await leerJson(ctx.req, esquemaRutasGeneradas),
+      ),
       201,
     ),
   ),

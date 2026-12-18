@@ -31,7 +31,12 @@ export function construirGrupos(puntos: Punto[], valorPrincipal = ''): Grupo[] {
     const sumas = Array.from({ length: n }, (_, i) =>
       ps.reduce((s, p) => s + (p.sumas[i] ?? 0), 0),
     );
-    return { clave: clave.startsWith('#') ? ps[0]!.id : clave, puntos: ps, principal, sumas };
+    return {
+      clave: clave.startsWith('#') ? ps[0]!.id : clave,
+      puntos: ps,
+      principal,
+      sumas,
+    };
   });
 }
 

@@ -89,8 +89,10 @@ export function repartir(lugares: Lugar[], k: number, intentos = 12): number[] {
   const cosLat = Math.cos(
     ((lugares.reduce((s, l) => s + l.lat, 0) / n) * Math.PI) / 180,
   );
-  const d2 = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
-    (a.lat - b.lat) ** 2 + ((a.lon - b.lon) * cosLat) ** 2;
+  const d2 = (
+    a: { lat: number; lon: number },
+    b: { lat: number; lon: number },
+  ) => (a.lat - b.lat) ** 2 + ((a.lon - b.lon) * cosLat) ** 2;
 
   let mejor: number[] = [];
   let mejorPuntaje = Infinity;

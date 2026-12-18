@@ -1,0 +1,307 @@
+import { lazy, Suspense, useMemo, useState } from 'react';
+import type { Dia } from '@shared/rutas/cronograma';
+import { aHora } from '@shared/rutas/fechas';
+import type { Plan } from '@shared/rutas/planificar';
+import { duracion, numero } from '@common/formato';
+import { tonos } from '@common/tonos';
+import { useAvisos } from '@components/avisos';
+import { Boton } from '@components/boton';
+import { Esqueleto } from '@components/esqueleto';
+import {
+  exportarCsv,
+  exportarExcel,
+  type Encabezados,
+} from '../models/exportar';
+
+/** Antes de qué parada va el almuerzo (o al final). -1 si no hubo. */
+function indiceAlmuerzo(d: Dia): number {
+  if (!d.almuerzo) return -1;
+  const i = d.paradas.findIndex(p => p.llegada >= d.almuerzo!.inicio);
+  return i === -1 ? d.paradas.length : i;
+}
+
+const Mapa = lazy(() => import('./mapa').then(m => ({ default: m.Mapa })));
+
+interface Props {
+  plan: Plan;
+  base: { lat: number; lon: number };
+  encabezados: Encabezados;
+  archivo: string;
+  alVolver: () => void;
+  alNuevo: () => void;
+}
+
+/** Resultado: totales, mapa, rutas por cuadrilla y cronograma por día. */
+export function Resultado({
+  plan,
+  base,
+  encabezados,
+  archivo,
+  alVolver,
+  alNuevo,
+}: Props) {
+  const avisar = useAvisos();
+  const [visibles, setVisibles] = useState(
+    () => new Set(plan.cuadrillas.map(c => c.indice)),
+  );
+  const [dia, setDia] = useState<number | null>(null);
+  const [abierta, setAbierta] = useState<number | null>(
+    plan.cuadrillas.length === 1 ? 0 : null,
+  );
+  const [exportando, setExportando] = useState(false);
+  const titulosSumar = useMemo(() => encabezados.sumar, [encabezados]);
+
+  const alternar = (i: number) =>
+    setVisibles(v => {
+      const n = new Set(v);
+      if (n.has(i)) n.delete(i);
+      else n.add(i);
+      return n;
+    });
+
+  const excel = async () => {
+    setExportando(true);
+    try {
+      await exportarExcel(plan, encabezados, archivo);
+    } catch {
+      avisar('No se pudo crear el Excel', 'error');
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const totalPuntos = plan.cuadrillas.reduce((s, c) => s + c.puntos, 0);
+  const tarjetas = [
+    { valor: plan.cuadrillas.length, etiqueta: 'Cuadrillas' },
+    { valor: plan.dias, etiqueta: plan.dias === 1 ? 'Día' : 'Días' },
+    { valor: plan.grupos.length, etiqueta: 'Paradas' },
+    { valor: totalPuntos, etiqueta: 'Puntos' },
+    ...encabezados.sumar.map((t, i) => ({
+      valor: plan.sumas[i] ?? 0,
+      etiqueta: t,
+    })),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+        {tarjetas.map(t => (
+          <div
+            key={t.etiqueta}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2"
+          >
+            <div className="text-xl font-semibold tabular-nums">
+              {numero(t.valor)}
+            </div>
+            <div className="truncate text-xs text-slate-500" title={t.etiqueta}>
+              {t.etiqueta}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {plan.avisos.length > 0 && (
+        <ul
+          className={`space-y-0.5 rounded-xl px-3 py-2 text-sm ${tonos.aviso}`}
+        >
+          {plan.avisos.map(a => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Boton
+          variante="primario"
+          className="flex-auto sm:flex-none"
+          ocupado={exportando}
+          onClick={excel}
+        >
+          Descargar Excel
+        </Boton>
+        <Boton
+          className="flex-auto sm:flex-none"
+          onClick={() => exportarCsv(plan, encabezados, archivo)}
+        >
+          Descargar CSV
+        </Boton>
+        <Boton className="flex-auto sm:flex-none" onClick={alVolver}>
+          Cambiar configuración
+        </Boton>
+        <Boton className="flex-auto sm:ml-auto sm:flex-none" onClick={alNuevo}>
+          Otro archivo
+        </Boton>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {plan.cuadrillas.map(c => (
+              <button
+                key={c.indice}
+                onClick={() => alternar(c.indice)}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-opacity ${
+                  visibles.has(c.indice) ? '' : 'opacity-40'
+                }`}
+                style={{ borderColor: c.color, color: c.color }}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ background: c.color }}
+                />
+                {c.nombre.replace('Cuadrilla ', '')}
+              </button>
+            ))}
+            {plan.dias > 1 && (
+              <select
+                value={dia ?? ''}
+                onChange={e =>
+                  setDia(e.target.value ? Number(e.target.value) : null)
+                }
+                className="ml-auto rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                aria-label="Día"
+              >
+                <option value="">Todos los días</option>
+                {Array.from({ length: plan.dias }, (_, i) => (
+                  <option key={i} value={i + 1}>
+                    Día {i + 1}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="h-[55vh] lg:h-[calc(100vh-260px)]">
+            <Suspense fallback={<Esqueleto filas={1} alto="h-full" />}>
+              <Mapa
+                plan={plan}
+                base={base}
+                visibles={visibles}
+                diaElegido={dia}
+                titulosSumar={titulosSumar}
+              />
+            </Suspense>
+          </div>
+        </div>
+
+        <div className="space-y-2 lg:max-h-[calc(100vh-220px)] lg:overflow-y-auto">
+          {plan.cuadrillas.map(c => (
+            <div
+              key={c.indice}
+              className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+            >
+              <button
+                onClick={() =>
+                  setAbierta(a => (a === c.indice ? null : c.indice))
+                }
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left"
+                aria-expanded={abierta === c.indice}
+              >
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full"
+                  style={{ background: c.color }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">
+                    {c.nombre}
+                  </span>
+                  <span className="block text-xs text-slate-500">
+                    {c.dias.length} día{c.dias.length === 1 ? '' : 's'} ·{' '}
+                    {c.grupos.length} paradas · {c.puntos} puntos ·{' '}
+                    {numero(c.kmVehiculo)} km
+                  </span>
+                  {encabezados.sumar.length > 0 && (
+                    <span className="block truncate text-xs text-slate-700">
+                      {encabezados.sumar
+                        .map((t, i) => `${t}: ${numero(c.sumas[i] ?? 0)}`)
+                        .join(' · ')}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`text-slate-400 transition-transform ${abierta === c.indice ? 'rotate-180' : ''}`}
+                >
+                  ▾
+                </span>
+              </button>
+              {abierta === c.indice && (
+                <div className="animar-aparecer border-t border-slate-100">
+                  <div className="px-3 py-2 text-xs text-slate-500">
+                    Trabajo {duracion(c.minutosServicio)} · Viaje{' '}
+                    {duracion(c.minutosViaje)}
+                  </div>
+                  {c.dias.map(d => (
+                    <div key={d.numero} className="border-t border-slate-100">
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-xs">
+                        <span className="font-semibold">
+                          Día {d.numero} · {d.etiqueta}
+                        </span>
+                        <span className="text-slate-500">
+                          {aHora(d.salida)}–{aHora(d.regreso)}
+                        </span>
+                      </div>
+                      <ol className="text-sm">
+                        {d.paradas.map((p, i) => {
+                          const g = plan.grupos[p.grupo]!;
+                          const principal = g.puntos[g.principal]!;
+                          const almuerzoAntes = i === indiceAlmuerzo(d);
+                          return (
+                            <li key={p.grupo}>
+                              {almuerzoAntes && d.almuerzo && (
+                                <div className="px-3 py-1 text-xs text-amber-700">
+                                  🍽 Almuerzo {aHora(d.almuerzo.inicio)}–
+                                  {aHora(d.almuerzo.fin)}
+                                </div>
+                              )}
+                              <div className="flex gap-2 px-3 py-1.5">
+                                <span className="w-10 shrink-0 text-xs tabular-nums text-slate-500">
+                                  {aHora(p.llegada)}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate">
+                                    <b>{i + 1}.</b> {g.clave}
+                                    {principal.nombre && (
+                                      <span className="text-slate-500">
+                                        {' '}
+                                        · {principal.nombre}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="block text-xs text-slate-500">
+                                    {g.puntos.length} punto
+                                    {g.puntos.length === 1 ? '' : 's'} ·{' '}
+                                    {duracion(g.servicioMin)}
+                                    {encabezados.sumar
+                                      .map(
+                                        (t, k) =>
+                                          ` · ${t}: ${numero(g.sumas[k] ?? 0)}`,
+                                      )
+                                      .join('')}
+                                  </span>
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      {indiceAlmuerzo(d) === d.paradas.length && d.almuerzo && (
+                        <div className="px-3 py-1 text-xs text-amber-700">
+                          🍽 Almuerzo {aHora(d.almuerzo.inicio)}–
+                          {aHora(d.almuerzo.fin)}
+                        </div>
+                      )}
+                      {d.excede && (
+                        <div className="px-3 pb-2 text-xs text-red-600">
+                          No cabe en la jornada
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

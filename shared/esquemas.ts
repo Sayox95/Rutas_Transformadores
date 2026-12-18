@@ -97,7 +97,9 @@ const coordenada = z.tuple([
 
 const modo = z.enum([ModosRuteo.APie, ModosRuteo.Vehiculo]);
 
-const indices = z.array(z.number().int().min(0)).max(TOPES_RUTEO.puntosPorPedido);
+const indices = z
+  .array(z.number().int().min(0))
+  .max(TOPES_RUTEO.puntosPorPedido);
 
 /** Matriz de tiempos y distancias. Coordenadas como [lat, lon]. */
 export const esquemaMatriz = z
@@ -136,3 +138,42 @@ export const esquemaRutasGeneradas = z.object({
   dias: z.number().int().min(0).max(10_000),
 });
 export type DatosRutasGeneradas = z.infer<typeof esquemaRutasGeneradas>;
+
+const hora = z.string().regex(/^\d{2}:\d{2}$/, 'Hora no válida');
+
+/** Configuración de un cálculo de rutas (solo vive en el navegador). */
+export const esquemaConfigRutas = z
+  .object({
+    baseLat: z.coerce
+      .number({ invalid_type_error: 'Requerido' })
+      .min(LIMITES_COORDENADAS.latMin, 'Fuera de Honduras')
+      .max(LIMITES_COORDENADAS.latMax, 'Fuera de Honduras'),
+    baseLon: z.coerce
+      .number({ invalid_type_error: 'Requerido' })
+      .min(LIMITES_COORDENADAS.lonMin, 'Fuera de Honduras')
+      .max(LIMITES_COORDENADAS.lonMax, 'Fuera de Honduras'),
+    automatico: z.boolean(),
+    cuadrillas: z.coerce.number().int().min(1, 'Mínimo 1').max(50, 'Máximo 50'),
+    diasObjetivo: z.coerce
+      .number()
+      .int()
+      .min(1, 'Mínimo 1')
+      .max(60, 'Máximo 60'),
+    fechaInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha no válida'),
+    inicio: hora,
+    fin: hora,
+    almuerzoActivo: z.boolean(),
+    almuerzoInicio: hora,
+    almuerzoMinutos: z.coerce.number().int().min(0).max(180),
+    sinFinDeSemana: z.boolean(),
+    minutosPorGrupo: z.coerce.number().min(0).max(600),
+    minutosPorPunto: z.coerce.number().min(0).max(600),
+    factorTrafico: z.coerce.number().min(1, 'Mínimo 1').max(4, 'Máximo 4'),
+    caminataConMotor: z.boolean(),
+    trazados: z.boolean(),
+  })
+  .refine(d => d.fin > d.inicio, {
+    message: 'Debe ser después del inicio',
+    path: ['fin'],
+  });
+export type DatosConfigRutas = z.infer<typeof esquemaConfigRutas>;

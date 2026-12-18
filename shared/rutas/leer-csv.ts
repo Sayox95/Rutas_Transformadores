@@ -68,6 +68,8 @@ export function separarEncabezados(filas: Celda[][]): {
   });
   return {
     encabezados,
-    filas: resto.map(f => Array.from({ length: ancho }, (_, i) => f[i] ?? null)),
+    filas: resto.map(f =>
+      Array.from({ length: ancho }, (_, i) => f[i] ?? null),
+    ),
   };
 }

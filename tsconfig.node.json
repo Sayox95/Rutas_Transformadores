@@ -3,7 +3,14 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/node.tsbuildinfo",
     "lib": ["ES2022", "DOM"],
-    "types": ["node"]
+    "types": ["node", "@cloudflare/workers-types"]
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "tests", "scripts/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "tests",
+    "scripts/*.ts",
+    "server",
+    "shared"
+  ]
 }

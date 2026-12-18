@@ -5,7 +5,10 @@ import { hashPassword, verificarPassword } from '../../../plumbing/cripto';
 import { ApiError } from '../../../plumbing/http';
 
 /** Cambia la contraseña propia (pide la actual) y quita la marca de temporal. */
-export async function cambiarPassword(ctx: Contexto, datos: DatosCambiarPassword) {
+export async function cambiarPassword(
+  ctx: Contexto,
+  datos: DatosCambiarPassword,
+) {
   const yo = sesion(ctx);
   const fila = await ctx.db
     .prepare(`SELECT hash_password FROM usuarios WHERE id = ?`)

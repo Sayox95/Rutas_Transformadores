@@ -73,7 +73,8 @@ export function construirPuntos(
       lat = aNumero(f[iLat] ?? null);
       lon = aNumero(f[iLon] ?? null);
     }
-    if (lat === null || lon === null) return falla('Coordenadas vacías o no numéricas');
+    if (lat === null || lon === null)
+      return falla('Coordenadas vacías o no numéricas');
     if (!dentro(lat, lon)) {
       return falla(
         dentro(lon, lat)
@@ -94,7 +95,8 @@ export function construirPuntos(
     let tiempoMin: number | null = null;
     if (iTiempo >= 0 && aTexto(f[iTiempo] ?? null) !== '') {
       tiempoMin = aNumero(f[iTiempo] ?? null);
-      if (tiempoMin === null || tiempoMin < 0) return falla('Tiempo de servicio no válido');
+      if (tiempoMin === null || tiempoMin < 0)
+        return falla('Tiempo de servicio no válido');
     }
 
     ids.add(id);

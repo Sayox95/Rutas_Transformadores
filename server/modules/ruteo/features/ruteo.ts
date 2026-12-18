@@ -22,7 +22,9 @@ async function llave(tipo: string, datos: unknown) {
 
 async function deCache<T>(ctx: Contexto, clave: string) {
   const f = await ctx.db
-    .prepare(`SELECT respuesta, motor FROM cache_ruteo WHERE clave = ? AND expira_en > ?`)
+    .prepare(
+      `SELECT respuesta, motor FROM cache_ruteo WHERE clave = ? AND expira_en > ?`,
+    )
     .bind(clave, ctx.ahora)
     .first<{ respuesta: string; motor: string }>();
   return f ? { motor: f.motor, resultado: JSON.parse(f.respuesta) as T } : null;
@@ -37,7 +39,9 @@ function guardarCache(
   respuesta: unknown,
 ) {
   const dias = numero(ctx.env.DIAS_CACHE_RUTEO, 7);
-  const expira = new Date(Date.parse(ctx.ahora) + dias * 86_400_000).toISOString();
+  const expira = new Date(
+    Date.parse(ctx.ahora) + dias * 86_400_000,
+  ).toISOString();
   // Después de responder: guarda y limpia lo vencido.
   ctx.esperar(
     ctx.db.batch([
@@ -48,8 +52,18 @@ function guardarCache(
            ON CONFLICT(clave) DO UPDATE SET respuesta = excluded.respuesta,
              motor = excluded.motor, creado_en = excluded.creado_en, expira_en = excluded.expira_en`,
         )
-        .bind(clave, tipo, modo, motor, JSON.stringify(respuesta), ctx.ahora, expira),
-      ctx.db.prepare(`DELETE FROM cache_ruteo WHERE expira_en <= ?`).bind(ctx.ahora),
+        .bind(
+          clave,
+          tipo,
+          modo,
+          motor,
+          JSON.stringify(respuesta),
+          ctx.ahora,
+          expira,
+        ),
+      ctx.db
+        .prepare(`DELETE FROM cache_ruteo WHERE expira_en <= ?`)
+        .bind(ctx.ahora),
     ]),
   );
 }
@@ -61,7 +75,7 @@ function guardarCache(
 async function contarPedido(ctx: Contexto) {
   const yo = sesion(ctx);
   const porDia = numero(ctx.env.LIMITE_RUTEO_DIA, 2000);
-  const porMinuto = numero(ctx.env.LIMITE_RUTEO_MINUTO, 40);
+  const porMinuto = numero(ctx.env.LIMITE_RUTEO_MINUTO, 60);
   const dia = `d:${ctx.ahora.slice(0, 10)}`;
   const minuto = `m:${ctx.ahora.slice(0, 16)}`;
   const sumar = (periodo: string) =>
@@ -76,7 +90,9 @@ async function contarPedido(ctx: Contexto) {
     sumar(dia),
     sumar(minuto),
     ctx.db
-      .prepare(`DELETE FROM uso_ruteo WHERE usuario_id = ? AND periodo LIKE 'm:%' AND periodo < ?`)
+      .prepare(
+        `DELETE FROM uso_ruteo WHERE usuario_id = ? AND periodo LIKE 'm:%' AND periodo < ?`,
+      )
       .bind(yo.id, minuto),
   ]);
   if ((m!.results[0]?.pedidos ?? 0) > porMinuto) {
@@ -94,11 +110,13 @@ export const fabrica = { motores };
 export async function matriz(ctx: Contexto, datos: DatosMatriz) {
   const clave = await llave('matriz', datos);
   const guardado = await deCache<ResultadoMatriz>(ctx, clave);
-  if (guardado) return { ...guardado.resultado, motor: guardado.motor, cache: true };
+  if (guardado)
+    return { ...guardado.resultado, motor: guardado.motor, cache: true };
   await contarPedido(ctx);
   const { motor, resultado } = await conRespaldo(
     fabrica.motores(ctx.env.ORS_API_KEY),
-    (m: Motor) => m.matriz(datos.modo, datos.puntos, datos.origenes, datos.destinos),
+    (m: Motor) =>
+      m.matriz(datos.modo, datos.puntos, datos.origenes, datos.destinos),
   );
   guardarCache(ctx, clave, 'matriz', datos.modo, motor, resultado);
   return { ...resultado, motor, cache: false };
@@ -108,7 +126,8 @@ export async function matriz(ctx: Contexto, datos: DatosMatriz) {
 export async function trazado(ctx: Contexto, datos: DatosTrazado) {
   const clave = await llave('trazado', datos);
   const guardado = await deCache<ResultadoTrazado>(ctx, clave);
-  if (guardado) return { ...guardado.resultado, motor: guardado.motor, cache: true };
+  if (guardado)
+    return { ...guardado.resultado, motor: guardado.motor, cache: true };
   await contarPedido(ctx);
   const { motor, resultado } = await conRespaldo(
     fabrica.motores(ctx.env.ORS_API_KEY),

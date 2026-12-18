@@ -109,7 +109,10 @@ export async function generarPlan(
   for (let gi = 0; gi < grupos.length; gi++) {
     const g = grupos[gi]!;
     if (gi % 10 === 0) {
-      avance(5 + Math.round((gi / grupos.length) * 35), `Caminata en grupos ${gi + 1} de ${grupos.length}…`);
+      avance(
+        5 + Math.round((gi / grupos.length) * 35),
+        `Caminata en grupos ${gi + 1} de ${grupos.length}…`,
+      );
     }
     if (g.puntos.length < 2) {
       caminatas.push({ orden: [0], minutos: 0 });
@@ -117,8 +120,12 @@ export async function generarPlan(
     }
     const coords = g.puntos.map(p => [p.lat, p.lon] as Coord);
     const usarMotor = config.caminataConMotor && coords.length <= 100;
-    const m = await (usarMotor ? proveedor : proveedorEstimado).matriz('a_pie', coords);
-    if (m.estimada && usarMotor) avisos.add('Algunas caminatas se estimaron en línea recta.');
+    const m = await (usarMotor ? proveedor : proveedorEstimado).matriz(
+      'a_pie',
+      coords,
+    );
+    if (m.estimada && usarMotor)
+      avisos.add('Algunas caminatas se estimaron en línea recta.');
     const orden = recorridoCerrado(
       m.segundos,
       g.principal,
@@ -128,8 +135,7 @@ export async function generarPlan(
   }
 
   const servicio = grupos.map(
-    (g, i) =>
-      minutosServicio(g, config) + caminatas[i]!.minutos,
+    (g, i) => minutosServicio(g, config) + caminatas[i]!.minutos,
   );
   const lugares = grupos.map((g, i) => ({
     lat: g.puntos[g.principal]!.lat,
@@ -163,7 +169,9 @@ export async function generarPlan(
 
   const cuadrillas: CuadrillaPlan[] = [];
   for (let c = 0; c < k; c++) {
-    const miembros = gruposPlan.flatMap((_, i) => (asignacion[i] === c ? [i] : []));
+    const miembros = gruposPlan.flatMap((_, i) =>
+      asignacion[i] === c ? [i] : [],
+    );
     if (!miembros.length) continue;
     avance(
       48 + Math.round((c / k) * 40),
@@ -174,16 +182,31 @@ export async function generarPlan(
       ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
     ];
     const m = await proveedor.matriz('vehiculo', coords);
-    if (m.estimada) avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
-    const viaje = m.segundos.map(f => f.map(s => (s / 60) * config.factorTrafico));
-    const recorrido = recorridoCerrado(viaje, 0, coords.map((_, i) => i));
+    if (m.estimada)
+      avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
+    const viaje = m.segundos.map(f =>
+      f.map(s => (s / 60) * config.factorTrafico),
+    );
+    const recorrido = recorridoCerrado(
+      viaje,
+      0,
+      coords.map((_, i) => i),
+    );
     const ordenLocal = recorrido.slice(1, -1);
     const orden = ordenLocal.map(l => miembros[l - 1]!);
     const lugarDe: number[] = [];
     miembros.forEach((g, l) => (lugarDe[g] = l + 1));
-    const dias = armarCronograma(orden, lugarDe, viaje, servicio, config.jornada);
+    const dias = armarCronograma(
+      orden,
+      lugarDe,
+      viaje,
+      servicio,
+      config.jornada,
+    );
     if (dias.some(d => d.excede)) {
-      avisos.add('Hay grupos que no caben en una jornada: revise el horario o los tiempos.');
+      avisos.add(
+        'Hay grupos que no caben en una jornada: revise el horario o los tiempos.',
+      );
     }
 
     let metros = 0;
@@ -212,12 +235,17 @@ export async function generarPlan(
           base,
         ];
         const t = await proveedor.trazado('vehiculo', secuencia);
-        if (t.estimado) avisos.add('Algunos trazados se muestran en línea recta.');
+        if (t.estimado)
+          avisos.add('Algunos trazados se muestran en línea recta.');
         trazados.push(t.geometria);
       }
     } else {
       for (const d of dias) {
-        trazados.push([base, ...d.paradas.map(p => coords[lugarDe[p.grupo]!]!), base]);
+        trazados.push([
+          base,
+          ...d.paradas.map(p => coords[lugarDe[p.grupo]!]!),
+          base,
+        ]);
       }
     }
 
@@ -227,7 +255,10 @@ export async function generarPlan(
       color: colorCuadrilla(cuadrillas.length),
       grupos: orden,
       dias,
-      sumas: sumarVectores(orden.map(g => gruposPlan[g]!.sumas), nSumas),
+      sumas: sumarVectores(
+        orden.map(g => gruposPlan[g]!.sumas),
+        nSumas,
+      ),
       puntos: orden.reduce((s, g) => s + gruposPlan[g]!.puntos.length, 0),
       minutosServicio: orden.reduce((s, g) => s + servicio[g]!, 0),
       minutosViaje,
@@ -247,7 +278,10 @@ export async function generarPlan(
   return {
     grupos: gruposPlan,
     cuadrillas,
-    sumas: sumarVectores(gruposPlan.map(g => g.sumas), nSumas),
+    sumas: sumarVectores(
+      gruposPlan.map(g => g.sumas),
+      nSumas,
+    ),
     dias: Math.max(0, ...cuadrillas.map(c => c.dias.length)),
     avisos: [...avisos],
   };
@@ -268,13 +302,22 @@ function cuadrillasNecesarias(
     const asignacion = repartir(lugares, k, 4);
     let peor = 0;
     for (let c = 0; c < k; c++) {
-      const miembros = lugares.flatMap((_, i) => (asignacion[i] === c ? [i] : []));
+      const miembros = lugares.flatMap((_, i) =>
+        asignacion[i] === c ? [i] : [],
+      );
       if (!miembros.length) continue;
-      const coords: Coord[] = [base, ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord)];
+      const coords: Coord[] = [
+        base,
+        ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
+      ];
       const viaje = matrizEstimada(coords, 'vehiculo').segundos.map(f =>
         f.map(s => (s / 60) * config.factorTrafico),
       );
-      const orden = recorridoCerrado(viaje, 0, coords.map((_, i) => i))
+      const orden = recorridoCerrado(
+        viaje,
+        0,
+        coords.map((_, i) => i),
+      )
         .slice(1, -1)
         .map(l => miembros[l - 1]!);
       const lugarDe: number[] = [];

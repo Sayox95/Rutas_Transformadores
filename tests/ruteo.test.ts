@@ -51,7 +51,13 @@ describe('ruteo', () => {
     const r = await s.pedir(
       'POST',
       '/api/v1/ruteo/matriz',
-      { modo: 'vehiculo', puntos: [[40, -87], [15, -87]] },
+      {
+        modo: 'vehiculo',
+        puntos: [
+          [40, -87],
+          [15, -87],
+        ],
+      },
       cookie,
     );
     expect(r.status).toBe(400);
@@ -71,10 +77,20 @@ describe('ruteo', () => {
   it('limita los pedidos por minuto', async () => {
     const { cookie } = await s.crearCuenta('ana', ['utcd_rutas_usuario']);
     for (let i = 0; i < 3; i++) {
-      const r = await s.pedir('POST', '/api/v1/ruteo/trazado', pedido(15 + i / 10), cookie);
+      const r = await s.pedir(
+        'POST',
+        '/api/v1/ruteo/trazado',
+        pedido(15 + i / 10),
+        cookie,
+      );
       expect(r.status).toBe(200);
     }
-    const r = await s.pedir('POST', '/api/v1/ruteo/trazado', pedido(15.9), cookie);
+    const r = await s.pedir(
+      'POST',
+      '/api/v1/ruteo/trazado',
+      pedido(15.9),
+      cookie,
+    );
     expect(r.status).toBe(429);
   });
 

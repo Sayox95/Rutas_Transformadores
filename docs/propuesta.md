@@ -43,26 +43,26 @@ Vista previa de las primeras filas. Sobre cada título, un selector:
 selectores aparece deshabilitado con el nombre de la columna que lo tiene
 («Latitud · en Lat»).
 
-| Rol | Obligatorio | Uso |
-|---|---|---|
-| ID | Sí | Identifica cada punto |
-| Latitud | Sí¹ | |
-| Longitud | Sí¹ | |
-| Coordenadas | Sí¹ | Una sola columna «lat,lon»; excluye Latitud y Longitud |
-| Nombre | No | Texto que se ve en el mapa y en el cronograma |
-| Grupo | No | Junta los puntos que se visitan a pie (antes: ID_Transformador) |
-| Tipo | No | Al elegirlo se pregunta qué valor marca el punto principal del grupo, donde para el vehículo (antes: «Transformador»). Sin él, se usa el punto más cercano al centro del grupo |
-| Tiempo de servicio | No | Minutos por punto que vienen en el archivo |
+| Rol                | Obligatorio | Uso                                                                                                                                                                            |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ID                 | Sí          | Identifica cada punto                                                                                                                                                          |
+| Latitud            | Sí¹         |                                                                                                                                                                                |
+| Longitud           | Sí¹         |                                                                                                                                                                                |
+| Coordenadas        | Sí¹         | Una sola columna «lat,lon»; excluye Latitud y Longitud                                                                                                                         |
+| Nombre             | No          | Texto que se ve en el mapa y en el cronograma                                                                                                                                  |
+| Grupo              | No          | Junta los puntos que se visitan a pie (antes: ID_Transformador)                                                                                                                |
+| Tipo               | No          | Al elegirlo se pregunta qué valor marca el punto principal del grupo, donde para el vehículo (antes: «Transformador»). Sin él, se usa el punto más cercano al centro del grupo |
+| Tiempo de servicio | No          | Minutos por punto que vienen en el archivo                                                                                                                                     |
 
 ¹ Latitud y Longitud, o Coordenadas.
 
 **Roles repetibles:** se usan en todas las columnas que hagan falta.
 
-| Rol | Uso |
-|---|---|
-| Sumar | Cargas, deudas, moras, cantidades… Se suma por grupo, ruta, día y total. Opcional: «suma tiempo», con minutos por unidad (antes: clientes × 2,5 min) |
-| Mostrar | Columna que se lleva al resultado y se ve en el detalle, sin calcular nada |
-| Ignorar | Valor por defecto; no se usa ni se exporta |
+| Rol     | Uso                                                                                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sumar   | Cargas, deudas, moras, cantidades… Se suma por grupo, ruta, día y total. Opcional: «suma tiempo», con minutos por unidad (antes: clientes × 2,5 min) |
+| Mostrar | Columna que se lleva al resultado y se ve en el detalle, sin calcular nada                                                                           |
+| Ignorar | Valor por defecto; no se usa ni se exporta                                                                                                           |
 
 Al cargar el archivo se proponen roles por el nombre de la columna (`lat`,
 `latitud`, `lon`, `id`…), y el usuario los corrige. La última definición se
@@ -109,12 +109,12 @@ El navegador **nunca** llama al motor de ruteo ni ve una llave. Todo pasa por
 - si hay llave (secreto en Cloudflare), nunca la devuelve ni la registra;
 - no guarda las coordenadas (ver «Caché» abajo).
 
-| Motor | Costo | Llave | Notas |
-|---|---|---|---|
-| openrouteservice | Gratis con registro | Sí (secreto) | **Recomendado.** Cuota diaria; matrices hasta 3 500 celdas por pedido; tiene a pie |
-| OSRM público | Gratis | No | Respaldo. Demostración sin garantía; prohíbe uso intensivo |
-| OSRM o Valhalla propio (mapa de Honduras) | Gratis (software) | No | Lo mejor a largo plazo; necesita un servidor, se acuerda con TI |
-| Línea recta × factor | Gratis | No | Si ningún motor responde |
+| Motor                                     | Costo               | Llave        | Notas                                                                              |
+| ----------------------------------------- | ------------------- | ------------ | ---------------------------------------------------------------------------------- |
+| openrouteservice                          | Gratis con registro | Sí (secreto) | **Recomendado.** Cuota diaria; matrices hasta 3 500 celdas por pedido; tiene a pie |
+| OSRM público                              | Gratis              | No           | Respaldo. Demostración sin garantía; prohíbe uso intensivo                         |
+| OSRM o Valhalla propio (mapa de Honduras) | Gratis (software)   | No           | Lo mejor a largo plazo; necesita un servidor, se acuerda con TI                    |
+| Línea recta × factor                      | Gratis              | No           | Si ningún motor responde                                                           |
 
 **Caché:** para no gastar la cuota, las respuestas del motor se pueden guardar
 unos días en el servidor (llave = huella de las coordenadas). Como guarda
@@ -125,15 +125,15 @@ consume más cuota.
 
 Sistema: `utcd_rutas`. Sin alcance por sectores: nada se guarda.
 
-| Módulo | Permiso | Acción |
-|---|---|---|
-| `utcd_rutas_rutas` | `utcd_rutas_rutas_generar` | Subir un archivo, generar rutas y descargar el resultado |
-| `utcd_rutas_usuarios` | `utcd_rutas_usuarios_gestionar` | Cuentas y roles (receta §22) |
+| Módulo                | Permiso                         | Acción                                                   |
+| --------------------- | ------------------------------- | -------------------------------------------------------- |
+| `utcd_rutas_rutas`    | `utcd_rutas_rutas_generar`      | Subir un archivo, generar rutas y descargar el resultado |
+| `utcd_rutas_usuarios` | `utcd_rutas_usuarios_gestionar` | Cuentas y roles (receta §22)                             |
 
-| Perfil | Permisos |
-|---|---|
-| Administrador | Todos |
-| Usuario | `utcd_rutas_rutas_generar` |
+| Perfil        | Permisos                   |
+| ------------- | -------------------------- |
+| Administrador | Todos                      |
+| Usuario       | `utcd_rutas_rutas_generar` |
 
 ## 6. Datos (D1)
 
@@ -145,9 +145,8 @@ Solo lo del acceso y el uso, nunca el contenido de los archivos:
 - `uso_ruteo`: pedidos por cuenta y día, para el límite.
 - `cache_ruteo`, solo si se confirma (sección 4).
 
-## 7. Preguntas abiertas
+## 7. Decisiones
 
-1. **Repositorio:** ¿nuevo `utcd_rutas` desde `utcd-plantilla-nube`? La
-   plantilla no está entre los repositorios accesibles de esta sesión.
-2. **Caché de ruteo:** ¿se guardan los trazados unos días para ahorrar cuota, o
-   nada en absoluto?
+- Se construye en este repositorio; la app anterior queda en `legado/`.
+- Caché de ruteo en D1 (Cloudflare), 7 días.
+- Motor: openrouteservice con llave como secreto; OSRM de FOSSGIS de respaldo.

@@ -8,7 +8,12 @@ import type {
 import { sqlAuditoria } from '../../../plumbing/auditoria';
 import { sesion, type Contexto } from '../../../plumbing/contexto';
 import { hashPassword, passwordTemporal } from '../../../plumbing/cripto';
-import { ApiError, conflicto, noEncontrado, pagina } from '../../../plumbing/http';
+import {
+  ApiError,
+  conflicto,
+  noEncontrado,
+  pagina,
+} from '../../../plumbing/http';
 import { usuarioDeCorreo } from '../../../plumbing/sesion';
 import { protegerGestion, validarRoles } from '../reglas';
 
@@ -59,7 +64,9 @@ export async function listarCuentas(
   const condiciones: string[] = ['1 = 1'];
   const params: unknown[] = [];
   if (filtro.buscar) {
-    condiciones.push(`(u.nombre LIKE ? OR u.usuario LIKE ? OR u.correo LIKE ?)`);
+    condiciones.push(
+      `(u.nombre LIKE ? OR u.usuario LIKE ? OR u.correo LIKE ?)`,
+    );
     const b = `%${filtro.buscar}%`;
     params.push(b, b, b);
   }
@@ -70,7 +77,9 @@ export async function listarCuentas(
   }
   const donde = condiciones.join(' AND ');
   const [total, filas] = await ctx.db.batch([
-    ctx.db.prepare(`SELECT COUNT(*) AS n FROM usuarios u WHERE ${donde}`).bind(...params),
+    ctx.db
+      .prepare(`SELECT COUNT(*) AS n FROM usuarios u WHERE ${donde}`)
+      .bind(...params),
     ctx.db
       .prepare(
         `SELECT ${COLUMNAS} FROM usuarios u WHERE ${donde}
@@ -114,9 +123,9 @@ export async function fichaCuenta(ctx: Contexto, id: string) {
   ]);
   return {
     ...datos,
-    sesiones: (sesiones!.results as { creado_en: string; expira_en: string }[]).map(
-      s => ({ creadoEn: s.creado_en, expiraEn: s.expira_en }),
-    ),
+    sesiones: (
+      sesiones!.results as { creado_en: string; expira_en: string }[]
+    ).map(s => ({ creadoEn: s.creado_en, expiraEn: s.expira_en })),
     historial: (
       historial!.results as {
         evento: string;
@@ -139,7 +148,9 @@ const sqlRoles = (ctx: Contexto, id: string, roles: string[]) => [
   ctx.db.prepare(`DELETE FROM usuario_roles WHERE usuario_id = ?`).bind(id),
   ...roles.map(r =>
     ctx.db
-      .prepare(`INSERT INTO usuario_roles (usuario_id, rol_codigo) VALUES (?, ?)`)
+      .prepare(
+        `INSERT INTO usuario_roles (usuario_id, rol_codigo) VALUES (?, ?)`,
+      )
       .bind(id, r),
   ),
 ];
@@ -148,7 +159,8 @@ const sqlRoles = (ctx: Contexto, id: string, roles: string[]) => [
 export async function crearCuenta(ctx: Contexto, datos: DatosCuenta) {
   const roles = await validarRoles(ctx.db, datos.roles);
   const usuario = usuarioDeCorreo(datos.correo);
-  if (!/^[a-z0-9._-]+$/.test(usuario)) throw new ApiError(400, 'Correo no válido');
+  if (!/^[a-z0-9._-]+$/.test(usuario))
+    throw new ApiError(400, 'Correo no válido');
   const existe = await ctx.db
     .prepare(`SELECT 1 FROM usuarios WHERE correo = ? OR usuario = ?`)
     .bind(datos.correo, usuario)
@@ -185,7 +197,11 @@ export async function crearCuenta(ctx: Contexto, datos: DatosCuenta) {
 }
 
 /** Corrige nombre, teléfono y roles (el usuario no cambia). */
-export async function editarCuenta(ctx: Contexto, id: string, datos: DatosEditarCuenta) {
+export async function editarCuenta(
+  ctx: Contexto,
+  id: string,
+  datos: DatosEditarCuenta,
+) {
   const yo = sesion(ctx);
   const antes = await cuenta(ctx, id);
   const roles = await validarRoles(ctx.db, datos.roles);
@@ -194,7 +210,9 @@ export async function editarCuenta(ctx: Contexto, id: string, datos: DatosEditar
   }
   await ctx.db.batch([
     ctx.db
-      .prepare(`UPDATE usuarios SET nombre = ?, telefono = ?, actualizado_en = ? WHERE id = ?`)
+      .prepare(
+        `UPDATE usuarios SET nombre = ?, telefono = ?, actualizado_en = ? WHERE id = ?`,
+      )
       .bind(datos.nombre, datos.telefono, ctx.ahora, id),
     ...sqlRoles(ctx, id, roles),
     sqlAuditoria(
@@ -202,7 +220,11 @@ export async function editarCuenta(ctx: Contexto, id: string, datos: DatosEditar
       'CuentaEditada',
       MODULO,
       id,
-      { nombre: antes.nombre, telefono: antes.telefono, roles: antes.roles.map(r => r.codigo) },
+      {
+        nombre: antes.nombre,
+        telefono: antes.telefono,
+        roles: antes.roles.map(r => r.codigo),
+      },
       { nombre: datos.nombre, telefono: datos.telefono, roles },
     ),
   ]);
@@ -210,12 +232,18 @@ export async function editarCuenta(ctx: Contexto, id: string, datos: DatosEditar
 }
 
 /** Aprueba una solicitud pendiente o rechazada con sus roles. */
-export async function aprobarCuenta(ctx: Contexto, id: string, datos: DatosAprobar) {
+export async function aprobarCuenta(
+  ctx: Contexto,
+  id: string,
+  datos: DatosAprobar,
+) {
   const roles = await validarRoles(ctx.db, datos.roles);
   const porAprobar = `EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND estado IN ('pendiente', 'rechazada'))`;
   const resultados = await ctx.db.batch([
     ctx.db
-      .prepare(`DELETE FROM usuario_roles WHERE usuario_id = ? AND ${porAprobar}`)
+      .prepare(
+        `DELETE FROM usuario_roles WHERE usuario_id = ? AND ${porAprobar}`,
+      )
       .bind(id, id),
     ...roles.map(r =>
       ctx.db
@@ -230,17 +258,29 @@ export async function aprobarCuenta(ctx: Contexto, id: string, datos: DatosAprob
          WHERE id = ? AND estado IN ('pendiente', 'rechazada')`,
       )
       .bind(ctx.ahora, id),
-    sqlAuditoria(ctx, 'CuentaAprobada', MODULO, id, null, { roles }, {
-      sql: `changes() > 0`,
-      params: [],
-    }),
+    sqlAuditoria(
+      ctx,
+      'CuentaAprobada',
+      MODULO,
+      id,
+      null,
+      { roles },
+      {
+        sql: `changes() > 0`,
+        params: [],
+      },
+    ),
   ]);
   if (!resultados[resultados.length - 2]!.meta.changes) throw conflicto();
   return cuenta(ctx, id);
 }
 
 /** Rechaza una solicitud con motivo; la cuenta queda. */
-export async function rechazarCuenta(ctx: Contexto, id: string, datos: DatosMotivo) {
+export async function rechazarCuenta(
+  ctx: Contexto,
+  id: string,
+  datos: DatosMotivo,
+) {
   const [r] = await ctx.db.batch([
     ctx.db
       .prepare(
@@ -260,7 +300,8 @@ export async function rechazarCuenta(ctx: Contexto, id: string, datos: DatosMoti
 /** Desactiva una cuenta activa y cierra sus sesiones. */
 export async function desactivarCuenta(ctx: Contexto, id: string) {
   const yo = sesion(ctx);
-  if (id === yo.id) throw new ApiError(400, 'No puede desactivar su propia cuenta');
+  if (id === yo.id)
+    throw new ApiError(400, 'No puede desactivar su propia cuenta');
   await protegerGestion(ctx.db, yo.id, { inactiva: id });
   const [r] = await ctx.db.batch([
     ctx.db
@@ -308,7 +349,11 @@ export async function restablecerPassword(ctx: Contexto, id: string) {
       )
       .bind(await hashPassword(temporal), ctx.ahora, id),
     ctx.db.prepare(`DELETE FROM sesiones WHERE usuario_id = ?`).bind(id),
-    ctx.db.prepare(`DELETE FROM intentos_login WHERE clave IN (SELECT usuario FROM usuarios WHERE id = ?)`).bind(id),
+    ctx.db
+      .prepare(
+        `DELETE FROM intentos_login WHERE clave IN (SELECT usuario FROM usuarios WHERE id = ?)`,
+      )
+      .bind(id),
     sqlAuditoria(ctx, 'PasswordRestablecida', MODULO, id),
   ]);
   return { passwordTemporal: temporal };

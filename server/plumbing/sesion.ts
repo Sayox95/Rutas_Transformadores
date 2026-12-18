@@ -104,7 +104,10 @@ export async function resolverSesion(ctx: Contexto): Promise<void> {
   if (!usuario) return;
   ctx.usuario = usuario;
   ctx.tokenHash = hash;
-  if (Date.parse(s.expira_en) - Date.parse(ctx.ahora) < DIAS_RENOVAR * 86_400_000) {
+  if (
+    Date.parse(s.expira_en) - Date.parse(ctx.ahora) <
+    DIAS_RENOVAR * 86_400_000
+  ) {
     const expira = sumarDias(ctx.ahora, DIAS_SESION);
     await ctx.db
       .prepare(`UPDATE sesiones SET expira_en = ? WHERE token_hash = ?`)

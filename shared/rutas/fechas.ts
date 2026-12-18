@@ -1,7 +1,25 @@
-const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const DIAS = [
+  'Domingo',
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+];
 const MESES = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
 ];
 
 /** «HH:MM» a minutos desde la medianoche. */
@@ -28,7 +46,8 @@ export function diaDeTrabajo(
   sinFinDeSemana: boolean,
 ): { fecha: string; etiqueta: string } {
   const d = new Date(`${inicio}T12:00:00Z`);
-  const laborable = () => !sinFinDeSemana || (d.getUTCDay() !== 0 && d.getUTCDay() !== 6);
+  const laborable = () =>
+    !sinFinDeSemana || (d.getUTCDay() !== 0 && d.getUTCDay() !== 6);
   while (!laborable()) d.setUTCDate(d.getUTCDate() + 1);
   for (let i = 0; i < n; i++) {
     d.setUTCDate(d.getUTCDate() + 1);

@@ -74,7 +74,10 @@ describe('sesión', () => {
     const r = await manejarPeticion(
       new Request('https://rutas.test/api/v1/sesion/login', {
         method: 'POST',
-        headers: { Origin: 'https://otro.test', 'Content-Type': 'application/json' },
+        headers: {
+          Origin: 'https://otro.test',
+          'Content-Type': 'application/json',
+        },
         body: '{}',
       }),
       { DB: s.DB },
@@ -92,9 +95,18 @@ describe('permisos', () => {
 
   it('la lista de cuentas tiene la forma paginada y tope de 50', async () => {
     const { cookie } = await s.crearCuenta('admin', [ROL_ADMINISTRADOR]);
-    const r = await s.pedir('GET', '/api/v1/usuarios?pageSize=500', undefined, cookie);
+    const r = await s.pedir(
+      'GET',
+      '/api/v1/usuarios?pageSize=500',
+      undefined,
+      cookie,
+    );
     expect(r.status).toBe(200);
-    expect(r.datos).toMatchObject({ currentPage: 1, pageSize: 50, rowCount: 1 });
+    expect(r.datos).toMatchObject({
+      currentPage: 1,
+      pageSize: 50,
+      rowCount: 1,
+    });
   });
 });
 
@@ -115,7 +127,12 @@ describe('solicitud y gestión de cuentas', () => {
     });
     expect(pendiente.status).toBe(400);
 
-    const lista = await s.pedir('GET', '/api/v1/usuarios', undefined, admin.cookie);
+    const lista = await s.pedir(
+      'GET',
+      '/api/v1/usuarios',
+      undefined,
+      admin.cookie,
+    );
     const luis = lista.datos.data[0];
     expect(luis.estado).toBe('pendiente');
 
@@ -151,7 +168,13 @@ describe('solicitud y gestión de cuentas', () => {
     const bloqueado = await s.pedir(
       'POST',
       '/api/v1/ruteo/matriz',
-      { modo: 'a_pie', puntos: [[15, -87], [15.1, -87]] },
+      {
+        modo: 'a_pie',
+        puntos: [
+          [15, -87],
+          [15.1, -87],
+        ],
+      },
       login.cookie!,
     );
     expect(bloqueado.status).toBe(403);

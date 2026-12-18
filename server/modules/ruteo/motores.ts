@@ -68,7 +68,10 @@ export function motorOrs(llave: string): Motor {
             metrics: ['duration', 'distance'],
           }),
         },
-      )) as { durations?: (number | null)[][]; distances?: (number | null)[][] };
+      )) as {
+        durations?: (number | null)[][];
+        distances?: (number | null)[][];
+      };
       if (!r.durations || !r.distances) throw new Error('Respuesta incompleta');
       return { duraciones: r.durations, distancias: r.distances };
     },

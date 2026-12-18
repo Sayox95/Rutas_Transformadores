@@ -8,12 +8,16 @@ const codificar = (b: ArrayBuffer | Uint8Array) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-const decodificar = (s: string) =>
+const decodificar = (s: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c =>
     c.charCodeAt(0),
   );
 
-async function derivar(password: string, sal: Uint8Array, iteraciones: number) {
+async function derivar(
+  password: string,
+  sal: Uint8Array<ArrayBuffer>,
+  iteraciones: number,
+) {
   const llave = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),

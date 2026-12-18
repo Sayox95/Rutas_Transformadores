@@ -17,10 +17,15 @@ export async function login(ctx: Contexto, datos: DatosLogin) {
   const clave = datos.usuario.trim().toLowerCase();
   const ahoraMs = Date.parse(ctx.ahora);
   const intento = await ctx.db
-    .prepare(`SELECT fallos, desde, bloqueado_hasta FROM intentos_login WHERE clave = ?`)
+    .prepare(
+      `SELECT fallos, desde, bloqueado_hasta FROM intentos_login WHERE clave = ?`,
+    )
     .bind(clave)
     .first<{ fallos: number; desde: string; bloqueado_hasta: string | null }>();
-  if (intento?.bloqueado_hasta && Date.parse(intento.bloqueado_hasta) > ahoraMs) {
+  if (
+    intento?.bloqueado_hasta &&
+    Date.parse(intento.bloqueado_hasta) > ahoraMs
+  ) {
     throw new ApiError(429, 'Demasiados intentos. Espere 15 minutos.');
   }
 
@@ -31,14 +36,17 @@ export async function login(ctx: Contexto, datos: DatosLogin) {
     .bind(clave, clave)
     .first<{ id: string; hash_password: string; estado: string }>();
   const valido =
-    fila !== null && (await verificarPassword(datos.password, fila.hash_password));
+    fila !== null &&
+    (await verificarPassword(datos.password, fila.hash_password));
 
   if (!valido) {
     const reinicia =
       !intento || ahoraMs - Date.parse(intento.desde) > VENTANA_MS;
     const fallos = reinicia ? 1 : intento.fallos + 1;
     const bloqueado =
-      fallos >= MAX_FALLOS ? new Date(ahoraMs + BLOQUEO_MS).toISOString() : null;
+      fallos >= MAX_FALLOS
+        ? new Date(ahoraMs + BLOQUEO_MS).toISOString()
+        : null;
     await ctx.db
       .prepare(
         `INSERT INTO intentos_login (clave, fallos, desde, bloqueado_hasta) VALUES (?, ?, ?, ?)
@@ -51,7 +59,10 @@ export async function login(ctx: Contexto, datos: DatosLogin) {
   }
 
   if (fila.estado === 'pendiente') {
-    throw new ApiError(400, 'Su solicitud de cuenta está pendiente de aprobación');
+    throw new ApiError(
+      400,
+      'Su solicitud de cuenta está pendiente de aprobación',
+    );
   }
   if (fila.estado !== 'activa') {
     throw new ApiError(400, 'Cuenta sin acceso. Consulte al administrador.');

@@ -9,7 +9,10 @@ import { usuarioDeCorreo } from '../../../plumbing/sesion';
  * Crea una cuenta pendiente, sin roles. Si la anterior con ese correo fue
  * rechazada, la reutiliza para no duplicar el usuario del SSO.
  */
-export async function solicitarCuenta(ctx: Contexto, datos: DatosSolicitarCuenta) {
+export async function solicitarCuenta(
+  ctx: Contexto,
+  datos: DatosSolicitarCuenta,
+) {
   const usuario = usuarioDeCorreo(datos.correo);
   if (!/^[a-z0-9._-]+$/.test(usuario)) {
     throw new ApiError(400, 'Correo no válido');
@@ -37,7 +40,16 @@ export async function solicitarCuenta(ctx: Contexto, datos: DatosSolicitarCuenta
              debe_cambiar_password, creado_en, actualizado_en)
            VALUES (?, ?, ?, ?, ?, ?, 'pendiente', 0, ?, ?)`,
         )
-        .bind(id, usuario, datos.correo, datos.nombre, datos.telefono, hash, ctx.ahora, ctx.ahora);
+        .bind(
+          id,
+          usuario,
+          datos.correo,
+          datos.nombre,
+          datos.telefono,
+          hash,
+          ctx.ahora,
+          ctx.ahora,
+        );
 
   await ctx.db.batch([
     sql,

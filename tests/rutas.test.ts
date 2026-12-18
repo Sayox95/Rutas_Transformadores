@@ -11,7 +11,11 @@ import { construirGrupos } from '../shared/rutas/grupos';
 import { leerCsv, separarEncabezados } from '../shared/rutas/leer-csv';
 import { aCoordenadas, aNumero } from '../shared/rutas/numeros';
 import { costo, recorridoCerrado, repartir } from '../shared/rutas/optimizar';
-import { generarPlan, proveedorEstimado, type ConfigPlan } from '../shared/rutas/planificar';
+import {
+  generarPlan,
+  proveedorEstimado,
+  type ConfigPlan,
+} from '../shared/rutas/planificar';
 import { construirPuntos } from '../shared/rutas/puntos';
 
 const CSV = `Tipo;ID_APOYO;ID_Transformador;CantidadClientes;Latitud;Longitud
@@ -26,7 +30,14 @@ describe('lectura', () => {
   it('lee CSV con punto y coma, comillas y coma decimal', () => {
     const filas = leerCsv(CSV);
     expect(filas).toHaveLength(6);
-    expect(filas[3]).toEqual(['Apoyo', 'A2', 'TR-1', '1', '15,4878', '-87,9795']);
+    expect(filas[3]).toEqual([
+      'Apoyo',
+      'A2',
+      'TR-1',
+      '1',
+      '15,4878',
+      '-87,9795',
+    ]);
   });
 
   it('respeta comas dentro de comillas y comillas escapadas', () => {
@@ -35,7 +46,10 @@ describe('lectura', () => {
   });
 
   it('completa encabezados vacíos o repetidos', () => {
-    const r = separarEncabezados([['ID', '', 'ID'], ['1', '2', '3']]);
+    const r = separarEncabezados([
+      ['ID', '', 'ID'],
+      ['1', '2', '3'],
+    ]);
     expect(r.encabezados).toEqual(['ID', 'Columna 2', 'ID (2)']);
   });
 
@@ -50,7 +64,14 @@ describe('lectura', () => {
 });
 
 describe('roles de columna', () => {
-  const enc = ['Tipo', 'ID_APOYO', 'ID_Transformador', 'CantidadClientes', 'Latitud', 'Longitud'];
+  const enc = [
+    'Tipo',
+    'ID_APOYO',
+    'ID_Transformador',
+    'CantidadClientes',
+    'Latitud',
+    'Longitud',
+  ];
 
   it('propone roles por el nombre', () => {
     expect(sugerirRoles(enc).map(d => d.rol)).toEqual([
@@ -130,7 +151,9 @@ describe('optimización', () => {
       [2, 0],
       [1, 3],
     ];
-    const m = pts.map(a => pts.map(b => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)));
+    const m = pts.map(a =>
+      pts.map(b => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)),
+    );
     const r = recorridoCerrado(m, 0, [0, 1, 2, 3, 4]);
     expect(r[0]).toBe(0);
     expect(r[r.length - 1]).toBe(0);
@@ -149,7 +172,8 @@ describe('optimización', () => {
       lugares.reduce((s, l, i) => s + (a[i] === c ? l.carga : 0), 0),
     );
     const promedio = cargas.reduce((x, y) => x + y) / 3;
-    for (const c of cargas) expect(Math.abs(c - promedio) / promedio).toBeLessThanOrEqual(0.1);
+    for (const c of cargas)
+      expect(Math.abs(c - promedio) / promedio).toBeLessThanOrEqual(0.1);
   });
 });
 
@@ -164,7 +188,9 @@ describe('cronograma', () => {
 
   it('salta fines de semana', () => {
     expect(diaDeTrabajo('2026-12-18', 1, true).fecha).toBe('2026-12-21');
-    expect(diaDeTrabajo('2026-12-19', 0, true).etiqueta).toBe('Lunes, 21 de diciembre');
+    expect(diaDeTrabajo('2026-12-19', 0, true).etiqueta).toBe(
+      'Lunes, 21 de diciembre',
+    );
   });
 
   it('pasa al día siguiente cuando no cabe el regreso, con almuerzo', () => {
@@ -174,7 +200,13 @@ describe('cronograma', () => {
       [30, 10, 0, 10],
       [30, 10, 10, 0],
     ];
-    const dias = armarCronograma([0, 1, 2], [1, 2, 3], viaje, [180, 180, 180], jornada);
+    const dias = armarCronograma(
+      [0, 1, 2],
+      [1, 2, 3],
+      viaje,
+      [180, 180, 180],
+      jornada,
+    );
     expect(dias).toHaveLength(2);
     expect(dias[0]!.paradas.map(p => p.grupo)).toEqual([0, 1]);
     expect(dias[0]!.almuerzo).toEqual({ inicio: 720, fin: 780 });
@@ -243,7 +275,13 @@ describe('plan completo', () => {
     }));
     const plan = await generarPlan(
       puntos,
-      { ...config, cuadrillas: 0, diasObjetivo: 2, valorPrincipal: '', minutosPorUnidad: [] },
+      {
+        ...config,
+        cuadrillas: 0,
+        diasObjetivo: 2,
+        valorPrincipal: '',
+        minutosPorUnidad: [],
+      },
       proveedorEstimado,
     );
     expect(plan.dias).toBeLessThanOrEqual(2);

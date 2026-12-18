@@ -47,7 +47,10 @@ export async function gestoresTrasCambio(
   if (cambio.rolEliminado) permisos.delete(cambio.rolEliminado);
 
   const roles = new Map<string, string[]>();
-  for (const f of cuentas!.results as { id: string; rol_codigo: string | null }[]) {
+  for (const f of cuentas!.results as {
+    id: string;
+    rol_codigo: string | null;
+  }[]) {
     if (!roles.has(f.id)) roles.set(f.id, []);
     if (f.rol_codigo) roles.get(f.id)!.push(f.rol_codigo);
   }
@@ -72,10 +75,16 @@ export async function protegerGestion(
 ) {
   const gestores = await gestoresTrasCambio(db, cambio);
   if (activaAntes && !gestores.has(yoId)) {
-    throw new ApiError(400, 'No puede quitarse a sí mismo la gestión de usuarios');
+    throw new ApiError(
+      400,
+      'No puede quitarse a sí mismo la gestión de usuarios',
+    );
   }
   if (gestores.size === 0) {
-    throw new ApiError(400, 'Debe quedar al menos una cuenta que gestione usuarios');
+    throw new ApiError(
+      400,
+      'Debe quedar al menos una cuenta que gestione usuarios',
+    );
   }
 }
 
@@ -91,7 +100,8 @@ export async function validarRoles(db: D1Database, roles: string[]) {
     )
     .bind(...unicos)
     .first<{ n: number }>();
-  if ((r?.n ?? 0) !== unicos.length) throw new ApiError(400, 'Hay roles que no existen');
+  if ((r?.n ?? 0) !== unicos.length)
+    throw new ApiError(400, 'Hay roles que no existen');
   return unicos;
 }
 

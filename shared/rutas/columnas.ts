@@ -25,15 +25,30 @@ export interface DefinicionRol {
 export const ROLES_COLUMNA: DefinicionRol[] = [
   { codigo: 'ignorar', nombre: 'Ignorar', unico: false, ayuda: 'No se usa' },
   { codigo: 'id', nombre: 'ID', unico: true, ayuda: 'Identifica cada punto' },
-  { codigo: 'latitud', nombre: 'Latitud', unico: true, ayuda: 'Grados decimales' },
-  { codigo: 'longitud', nombre: 'Longitud', unico: true, ayuda: 'Grados decimales' },
+  {
+    codigo: 'latitud',
+    nombre: 'Latitud',
+    unico: true,
+    ayuda: 'Grados decimales',
+  },
+  {
+    codigo: 'longitud',
+    nombre: 'Longitud',
+    unico: true,
+    ayuda: 'Grados decimales',
+  },
   {
     codigo: 'coordenadas',
     nombre: 'Coordenadas',
     unico: true,
     ayuda: 'Latitud y longitud en una celda',
   },
-  { codigo: 'nombre', nombre: 'Nombre', unico: true, ayuda: 'Se ve en el mapa' },
+  {
+    codigo: 'nombre',
+    nombre: 'Nombre',
+    unico: true,
+    ayuda: 'Se ve en el mapa',
+  },
   {
     codigo: 'grupo',
     nombre: 'Grupo',
@@ -52,7 +67,12 @@ export const ROLES_COLUMNA: DefinicionRol[] = [
     unico: true,
     ayuda: 'Minutos en cada punto',
   },
-  { codigo: 'sumar', nombre: 'Sumar', unico: false, ayuda: 'Total por ruta y día' },
+  {
+    codigo: 'sumar',
+    nombre: 'Sumar',
+    unico: false,
+    ayuda: 'Total por ruta y día',
+  },
   {
     codigo: 'mostrar',
     nombre: 'Mostrar',
@@ -98,7 +118,11 @@ export function columnaQueOcupa(
 }
 
 /** Asigna un rol a una columna si está libre; si no, devuelve el mapeo igual. */
-export function asignarRol(mapeo: Mapeo, columna: number, rol: RolColumna): Mapeo {
+export function asignarRol(
+  mapeo: Mapeo,
+  columna: number,
+  rol: RolColumna,
+): Mapeo {
   if (columnaQueOcupa(mapeo, rol, columna) !== null) return mapeo;
   return mapeo.map((d, i) =>
     i === columna

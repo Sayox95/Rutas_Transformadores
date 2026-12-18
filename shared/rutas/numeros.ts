@@ -17,7 +17,10 @@ export function aNumero(v: Celda): number | null {
         ? s.replace(/\./g, '').replace(',', '.')
         : s.replace(/,/g, '');
   } else if (coma >= 0) {
-    s = (s.match(/,/g) ?? []).length > 1 ? s.replace(/,/g, '') : s.replace(',', '.');
+    s =
+      (s.match(/,/g) ?? []).length > 1
+        ? s.replace(/,/g, '')
+        : s.replace(',', '.');
   }
   if (!/^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(s)) return null;
   const n = Number(s);
@@ -35,7 +38,8 @@ export function aCoordenadas(v: Celda): [number, number] | null {
   if (partes.length !== 2) {
     const comas = s.split(',').map(p => p.trim());
     if (comas.length === 2) partes = comas;
-    else if (comas.length === 4) partes = [`${comas[0]}.${comas[1]}`, `${comas[2]}.${comas[3]}`];
+    else if (comas.length === 4)
+      partes = [`${comas[0]}.${comas[1]}`, `${comas[2]}.${comas[3]}`];
     else return null;
   }
   const lat = aNumero(partes[0]!);

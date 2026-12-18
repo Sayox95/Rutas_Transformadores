@@ -19,7 +19,10 @@ export const rutasSesion = [
   ),
   ruta('POST', `${BASE}/solicitar-cuenta`, PUBLICO, async ctx =>
     json(
-      await solicitarCuenta(ctx, await leerJson(ctx.req, esquemaSolicitarCuenta)),
+      await solicitarCuenta(
+        ctx,
+        await leerJson(ctx.req, esquemaSolicitarCuenta),
+      ),
       201,
     ),
   ),
@@ -35,11 +38,14 @@ export const rutasSesion = [
     async ctx => {
       const yo = sesion(ctx);
       const todas = new URL(ctx.req.url).searchParams.get('todas') === '1';
-      await (todas
-        ? ctx.db.prepare(`DELETE FROM sesiones WHERE usuario_id = ?`).bind(yo.id)
-        : ctx.db
-            .prepare(`DELETE FROM sesiones WHERE token_hash = ?`)
-            .bind(ctx.tokenHash ?? '')
+      await (
+        todas
+          ? ctx.db
+              .prepare(`DELETE FROM sesiones WHERE usuario_id = ?`)
+              .bind(yo.id)
+          : ctx.db
+              .prepare(`DELETE FROM sesiones WHERE token_hash = ?`)
+              .bind(ctx.tokenHash ?? '')
       ).run();
       borrarCookie(ctx);
       return json({ ok: true });
@@ -52,7 +58,12 @@ export const rutasSesion = [
     `${BASE}/cambiar-password`,
     SOLO_SESION,
     async ctx =>
-      json(await cambiarPassword(ctx, await leerJson(ctx.req, esquemaCambiarPassword))),
+      json(
+        await cambiarPassword(
+          ctx,
+          await leerJson(ctx.req, esquemaCambiarPassword),
+        ),
+      ),
     { conPasswordTemporal: true },
   ),
 ];

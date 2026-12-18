@@ -68,7 +68,10 @@ async function atender(ctx: Contexto): Promise<Response> {
   if (ruta.acceso !== PUBLICO) {
     await resolverSesion(ctx);
     if (!ctx.usuario) {
-      throw new ApiError(401, 'Su sesión terminó. Ingrese de nuevo para continuar.');
+      throw new ApiError(
+        401,
+        'Su sesión terminó. Ingrese de nuevo para continuar.',
+      );
     }
     if (ctx.usuario.debeCambiarPassword && !ruta.conPasswordTemporal) {
       throw new ApiError(403, 'Debe cambiar su contraseña temporal');

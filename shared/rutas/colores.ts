@@ -1,7 +1,17 @@
 /** Colores bien distintos para las cuadrillas en el mapa. */
 const BASE = [
-  '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2',
-  '#ca8a04', '#db2777', '#4f46e5', '#059669', '#b91c1c', '#7c3aed',
+  '#2563eb',
+  '#dc2626',
+  '#16a34a',
+  '#9333ea',
+  '#ea580c',
+  '#0891b2',
+  '#ca8a04',
+  '#db2777',
+  '#4f46e5',
+  '#059669',
+  '#b91c1c',
+  '#7c3aed',
 ];
 
 export function colorCuadrilla(i: number): string {

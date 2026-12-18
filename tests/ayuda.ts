@@ -18,7 +18,8 @@ export async function crearServidor(env: Partial<Env> = {}) {
     `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'`,
   ).all<{ name: string }>();
   await DB.prepare('PRAGMA foreign_keys = OFF').run();
-  for (const t of tablas.results) await DB.prepare(`DROP TABLE "${t.name}"`).run();
+  for (const t of tablas.results)
+    await DB.prepare(`DROP TABLE "${t.name}"`).run();
   reiniciarEsquema();
   const entorno: Env = { DB, ...env };
   const pendientes: Promise<unknown>[] = [];
@@ -56,7 +57,10 @@ export async function crearServidor(env: Partial<Env> = {}) {
     roles: string[],
     password = 'clave-segura-123',
   ) {
-    await pedir('POST', '/api/v1/sesion/login', { usuario: 'x', password: 'x' });
+    await pedir('POST', '/api/v1/sesion/login', {
+      usuario: 'x',
+      password: 'x',
+    });
     const id = crypto.randomUUID();
     const ahora = new Date().toISOString();
     await DB.batch([

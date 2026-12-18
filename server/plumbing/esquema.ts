@@ -141,7 +141,9 @@ async function sembrarPermisos(db: D1Database, ahora: string, huella: string) {
              descripcion = excluded.descripcion, sistema = 1, eliminado_en = NULL`,
         )
         .bind(r.codigo, r.nombre, r.descripcion, ahora),
-      db.prepare(`DELETE FROM rol_permisos WHERE rol_codigo = ?`).bind(r.codigo),
+      db
+        .prepare(`DELETE FROM rol_permisos WHERE rol_codigo = ?`)
+        .bind(r.codigo),
       ...r.permisos.map(p =>
         db
           .prepare(
