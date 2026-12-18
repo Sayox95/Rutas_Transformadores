@@ -89,10 +89,15 @@ puede fallar o ir lento. Con openrouteservice es gratis y más estable.
 **4a. Sacar la llave** — navegador → **openrouteservice.org**:
 
 1. **Sign up**, cree la cuenta y confirme el correo.
-2. Entre al **Dashboard** → sección **Tokens** → cree un token tipo
-   _Standard_ (gratis) con cualquier nombre, p. ej. `utcd-rutas`.
-3. Copie la llave. **No la pegue en el chat, ni en un correo, ni en el
-   repositorio.**
+2. La cuenta lleva a **account.heigit.org → API Key**. Ahí aparece la
+   **Basic Key** (gratis) ya creada, oculta con asteriscos.
+3. Cópiela con el ícono de **copiar** que está a su derecha (no con el de
+   flechas, que la cambia por otra). **No la pegue en el chat, ni en un
+   correo, ni en el repositorio**: péguela solo en Cloudflare (4b).
+
+La cuota gratis es compartida por toda la app (p. ej. 500 matrices al día y
+40 por minuto). Si se agota, el sistema pasa solo a OSRM, y la caché evita
+repetir consultas.
 
 **4b. Guardarla en Cloudflare** — navegador → **dash.cloudflare.com**:
 
