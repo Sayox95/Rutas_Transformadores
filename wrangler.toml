@@ -7,5 +7,5 @@ pages_build_output_dir = "dist"
 binding = "DB"
 database_name = "utcd-rutas"
 # Se llena al crear la base en Cloudflare (docs/despliegue.md).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "9249d44f-7dfa-4682-9a3c-53cb4f752131"
 migrations_dir = "migrations"
