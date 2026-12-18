@@ -55,7 +55,7 @@ por defecto) y límite por cuenta (`uso_ruteo`). Variables opcionales:
 npm install
 npm run build
 npx wrangler pages dev dist --port 8788
-npm run crear-admin -- --usuario nombre.apellido --nombre "Nombre"
+node scripts/crear-admin.mjs --usuario nombre.apellido --nombre "Nombre" [--remoto]
 npm run verificar
 npm run format
 ```

@@ -2,12 +2,16 @@
 /**
  * Crea o restablece la cuenta del primer administrador.
  *
- *   npm run crear-admin -- --usuario nombre.apellido --nombre "Nombre" [--correo x@enee.hn] [--remoto]
+ *   node scripts/crear-admin.mjs --usuario nombre.apellido --nombre "Nombre" [--correo x@enee.hn] [--remoto]
+ *
+ * (También `npm run crear-admin -- ...`, salvo en PowerShell, que se come el `--`.)
  *
  * La contraseña se pide por teclado y nunca se guarda ni se muestra.
  */
 import { execFileSync } from 'node:child_process';
 import { webcrypto as crypto } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const args = process.argv.slice(2);
@@ -101,21 +105,22 @@ const sql = [
 ].join(';\n');
 
 const destino = remoto ? '--remote' : '--local';
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+// Se llama a wrangler con el mismo Node: en Windows, Node no ejecuta npx.cmd
+// sin una consola intermedia.
+const wrangler = join(
+  dirname(createRequire(import.meta.url).resolve('wrangler/package.json')),
+  'bin',
+  'wrangler.js',
+);
+const correr = (argumentos, env = process.env) =>
+  execFileSync(process.execPath, [wrangler, ...argumentos], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env,
+  });
 // Crea las tablas si la base es nueva (mismas migraciones que aplica la API).
-execFileSync(
-  npx,
-  ['wrangler', 'd1', 'migrations', 'apply', 'utcd-rutas', destino],
-  {
-    stdio: ['ignore', 'inherit', 'inherit'],
-    env: { ...process.env, CI: '1' },
-  },
-);
-execFileSync(
-  npx,
-  ['wrangler', 'd1', 'execute', 'utcd-rutas', destino, '--command', sql],
-  {
-    stdio: ['ignore', 'inherit', 'inherit'],
-  },
-);
+correr(['d1', 'migrations', 'apply', 'utcd-rutas', destino], {
+  ...process.env,
+  CI: '1',
+});
+correr(['d1', 'execute', 'utcd-rutas', destino, '--command', sql]);
 console.log(`Listo: ${usuario} es administrador.`);
