@@ -36,6 +36,9 @@ export const TOPES_RUTEO = {
   puntosPorTrazado: 50,
 };
 
+/** Máximo de cuadrillas: por base y en total con cuadrillas fijas. */
+export const MAX_CUADRILLAS = 100;
+
 /** Tamaño de página de las listas: 25 por defecto, 50 como máximo. */
 export const PAGINA = { porDefecto: 25, maximo: 50 };
 

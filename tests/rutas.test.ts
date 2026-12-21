@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_CUADRILLAS } from '../shared/constantes';
 import {
   asignarRol,
   columnaQueOcupa,
@@ -290,6 +291,48 @@ describe('plan completo', () => {
     expect(plan.dias).toBeLessThanOrEqual(2);
     expect(plan.cuadrillas.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('trabaja con 100 cuadrillas fijas o calculadas', async () => {
+    const puntos = Array.from({ length: 600 }, (_, i) => ({
+      fila: i + 1,
+      id: `P${i}`,
+      nombre: '',
+      lat: 15.3 + (i % 40) * 0.008,
+      lon: -88.1 + Math.floor(i / 40) * 0.008,
+      grupo: '',
+      tipo: '',
+      tiempoMin: 45,
+      sumas: [],
+      mostrar: [],
+    }));
+    const base = {
+      ...config,
+      valorPrincipal: '',
+      minutosPorUnidad: [],
+      trazados: false,
+      maxCuadrillas: MAX_CUADRILLAS,
+    };
+    const fijas = await generarPlan(
+      puntos,
+      {
+        ...base,
+        bases: [{ ...config.bases[0]!, cuadrillas: MAX_CUADRILLAS }],
+      },
+      proveedorEstimado,
+    );
+    expect(fijas.cuadrillas).toHaveLength(100);
+    expect(fijas.cuadrillas.reduce((s, c) => s + c.puntos, 0)).toBe(600);
+    expect(fijas.cuadrillas.at(-1)!.nombre).toBe('Cuadrilla CV');
+    // 80 puntos de 5 horas: cada cuadrilla hace uno por día.
+    const largos = puntos.slice(0, 80).map(p => ({ ...p, tiempoMin: 300 }));
+    const auto = await generarPlan(
+      largos,
+      { ...base, automatico: true, diasObjetivo: 1 },
+      proveedorEstimado,
+    );
+    expect(auto.cuadrillas).toHaveLength(80);
+    expect(auto.dias).toBe(1);
+  }, 120_000);
 
   // Dos zonas: SPS (15.50, -88.00) y Puerto Cortés (15.84, -87.94).
   const zona = (n: number, lat: number, lon: number, desde: number) =>

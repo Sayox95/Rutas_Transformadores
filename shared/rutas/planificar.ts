@@ -214,11 +214,16 @@ export async function generarPlan(
         44 + Math.round((b / bases.length) * 4),
         `Calculando cuadrillas de ${base.nombre}…`,
       );
-      k = cuadrillasNecesarias(
+      k = await cuadrillasNecesarias(
         sub,
         indices.map(i => servicio[i]!),
         coordBase,
         config,
+        n =>
+          avance(
+            44 + Math.round((b / bases.length) * 4),
+            `${base.nombre}: probando con ${n} cuadrilla${n === 1 ? '' : 's'}…`,
+          ),
       );
       calculadas.push(bases.length > 1 ? `${k} en ${base.nombre}` : String(k));
     }
@@ -479,14 +484,16 @@ export async function reorganizarPlan(
  * Menor número de cuadrillas que termina en los días pedidos, con tiempos
  * estimados en línea recta (rápido, sin consultar al motor).
  */
-function cuadrillasNecesarias(
+async function cuadrillasNecesarias(
   lugares: { lat: number; lon: number; carga: number }[],
   servicio: number[],
   base: Coord,
   config: ConfigPlan,
-): number {
+  probando: (k: number) => void,
+): Promise<number> {
   const maximo = Math.max(1, Math.min(config.maxCuadrillas, lugares.length));
-  for (let k = 1; k <= maximo; k++) {
+  /** Días que tarda la cuadrilla más cargada si se reparten en k. */
+  const diasCon = (k: number): number => {
     const asignacion = repartir(lugares, k, 4);
     let peor = 0;
     for (let c = 0; c < k; c++) {
@@ -516,7 +523,28 @@ function cuadrillasNecesarias(
       );
       if (peor > config.diasObjetivo) break;
     }
-    if (peor <= config.diasObjetivo) return k;
+    return peor;
+  };
+  // Se prueba de 1 en 1 para quedarse con la menor cantidad que cumple.
+  // Atajo sin efecto en el resultado: por debajo de este mínimo ni siquiera
+  // el tiempo de servicio (sin manejar) cabe en las jornadas pedidas.
+  const [hi, mi] = config.jornada.inicio.split(':').map(Number);
+  const [hf, mf] = config.jornada.fin.split(':').map(Number);
+  const jornadaMin = hf! * 60 + mf! - (hi! * 60 + mi!);
+  // Un punto más largo que la jornada ocupa un día entero, no más.
+  const totalServicio = servicio.reduce(
+    (s, m) => s + Math.min(m, jornadaMin),
+    0,
+  );
+  const minimo = Math.max(
+    1,
+    Math.ceil(totalServicio / (jornadaMin * config.diasObjetivo)),
+  );
+  for (let k = Math.min(minimo, maximo); k <= maximo; k++) {
+    probando(k);
+    // Cede el turno para que la pantalla siga respondiendo.
+    await new Promise(r => setTimeout(r, 0));
+    if (diasCon(k) <= config.diasObjetivo) return k;
   }
   return maximo;
 }

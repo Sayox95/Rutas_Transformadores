@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { LIMITES_COORDENADAS, ModosRuteo, TOPES_RUTEO } from './constantes';
+import {
+  LIMITES_COORDENADAS,
+  MAX_CUADRILLAS,
+  ModosRuteo,
+  TOPES_RUTEO,
+} from './constantes';
 
 /** Esquemas de entrada: los usa el servidor para validar y la app en sus formularios. */
 
@@ -156,7 +161,7 @@ export const esquemaBase = z.object({
     .number({ invalid_type_error: 'Requerido' })
     .int('Número entero')
     .min(0, 'Mínimo 0')
-    .max(50, 'Máximo 50'),
+    .max(MAX_CUADRILLAS, `Máximo ${MAX_CUADRILLAS}`),
 });
 
 /** Configuración de un cálculo de rutas (solo vive en el navegador). */
@@ -194,7 +199,12 @@ export const esquemaConfigRutas = z
     path: ['bases'],
   })
   .refine(
-    d => d.automatico || d.bases.reduce((s, b) => s + b.cuadrillas, 0) <= 50,
-    { message: 'Máximo 50 cuadrillas en total', path: ['bases'] },
+    d =>
+      d.automatico ||
+      d.bases.reduce((s, b) => s + b.cuadrillas, 0) <= MAX_CUADRILLAS,
+    {
+      message: `Máximo ${MAX_CUADRILLAS} cuadrillas en total`,
+      path: ['bases'],
+    },
   );
 export type DatosConfigRutas = z.infer<typeof esquemaConfigRutas>;

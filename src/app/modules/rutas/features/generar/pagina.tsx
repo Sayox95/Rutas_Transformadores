@@ -1,3 +1,4 @@
+import { MAX_CUADRILLAS } from '@shared/constantes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DatosConfigRutas } from '@shared/esquemas';
 import {
@@ -204,7 +205,7 @@ export default function PaginaGenerar() {
       bases: d.bases,
       automatico: d.automatico,
       diasObjetivo: d.diasObjetivo,
-      maxCuadrillas: 50,
+      maxCuadrillas: MAX_CUADRILLAS,
       valorPrincipal,
       minutosPorGrupo: hayGrupos ? d.minutosPorGrupo : 0,
       minutosPorPunto: d.minutosPorPunto,
