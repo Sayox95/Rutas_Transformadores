@@ -8,6 +8,13 @@ import { useAvisos } from '@components/avisos';
 import { Boton } from '@components/boton';
 import { Esqueleto } from '@components/esqueleto';
 import {
+  IconoAjustes,
+  IconoArchivo,
+  IconoDescargar,
+  IconoDeshacer,
+  IconoLapiz,
+} from '@components/iconos';
+import {
   exportarCsv,
   exportarExcel,
   type Encabezados,
@@ -143,131 +150,157 @@ export function Resultado({
         </ul>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Boton
-          variante="primario"
-          className="flex-auto sm:flex-none"
-          ocupado={exportando}
-          onClick={excel}
-        >
-          Descargar Excel
-        </Boton>
-        <Boton
-          className="flex-auto sm:flex-none"
-          onClick={() => exportarCsv(plan, encabezados, archivo)}
-        >
-          Descargar CSV
-        </Boton>
-        <Boton className="flex-auto sm:flex-none" onClick={alVolver}>
-          Cambiar configuración
-        </Boton>
-        <Boton className="flex-auto sm:ml-auto sm:flex-none" onClick={alNuevo}>
-          Otro archivo
-        </Boton>
+      {/* Izquierda: volver atrás. Derecha: trabajar el resultado y, al
+          final, descargar (la acción principal). En teléfono van primero. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="order-2 flex w-full gap-2 sm:order-1 sm:w-auto">
+          <Boton className="flex-1 sm:flex-none" onClick={alVolver}>
+            <IconoAjustes />
+            Configuración
+          </Boton>
+          <Boton className="flex-1 sm:flex-none" onClick={alNuevo}>
+            <IconoArchivo />
+            Otro archivo
+          </Boton>
+        </div>
+        <div className="order-1 grid w-full grid-cols-2 gap-2 sm:order-2 sm:ml-auto sm:flex sm:w-auto">
+          {alEditar && !editando && (
+            <Boton onClick={() => setEditando(true)}>
+              <IconoLapiz />
+              Editar en el mapa
+            </Boton>
+          )}
+          {alDeshacer && !editando && (
+            <Boton onClick={alDeshacer} disabled={recalculando}>
+              <IconoDeshacer />
+              Deshacer
+            </Boton>
+          )}
+          <Boton
+            onClick={() => exportarCsv(plan, encabezados, archivo)}
+            disabled={editando}
+          >
+            <IconoDescargar />
+            CSV
+          </Boton>
+          <Boton
+            variante="primario"
+            className="order-first col-span-2 sm:order-none"
+            ocupado={exportando}
+            disabled={editando}
+            onClick={excel}
+          >
+            {!exportando && <IconoDescargar />}
+            Descargar Excel
+          </Boton>
+        </div>
       </div>
 
-      {alEditar && (
-        <div
-          className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
-            editando ? 'border-slate-300 bg-white' : 'border-transparent'
-          }`}
-        >
-          {!editando ? (
-            <>
-              <Boton onClick={() => setEditando(true)}>Editar en el mapa</Boton>
-              {puntosQuitados > 0 && (
-                <span className="text-xs text-slate-500">
-                  {puntosQuitados} punto{puntosQuitados === 1 ? '' : 's'}{' '}
-                  quitado{puntosQuitados === 1 ? '' : 's'}: no se descargan.
-                </span>
-              )}
+      {puntosQuitados > 0 && !editando && (
+        <p className="text-xs text-slate-500">
+          {puntosQuitados} punto{puntosQuitados === 1 ? '' : 's'} quitado
+          {puntosQuitados === 1 ? '' : 's'} en el mapa: no se descargan.
+        </p>
+      )}
+
+      {alEditar && editando && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-3 py-2 text-sm">
+          <>
+            <span className="flex w-full items-center gap-1.5 text-xs font-medium text-teal-800 sm:w-auto">
+              <IconoLapiz />
+              Editando: toque paradas o dibuje un área.
+            </span>
+            <Boton
+              onClick={() => setDibujando(true)}
+              disabled={dibujando || recalculando}
+            >
+              Dibujar área
+            </Boton>
+            <span className="font-medium tabular-nums">
+              {seleccion.size} elegida{seleccion.size === 1 ? '' : 's'}
+            </span>
+            {seleccion.size > 0 && (
+              <>
+                <select
+                  value=""
+                  disabled={recalculando}
+                  onChange={e =>
+                    e.target.value &&
+                    aplicar({
+                      tipo: 'mover',
+                      grupos: [...seleccion],
+                      cuadrilla: Number(e.target.value),
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 px-2 py-2"
+                  aria-label="Pasar a cuadrilla"
+                >
+                  <option value="">Pasar a…</option>
+                  {plan.cuadrillas.map(c => (
+                    <option key={c.indice} value={c.indice}>
+                      {c.nombre}
+                      {plan.bases.length > 1
+                        ? ` · ${plan.bases[c.base]?.nombre}`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+                <Boton
+                  variante="peligro"
+                  disabled={recalculando}
+                  onClick={() =>
+                    aplicar({ tipo: 'quitar', grupos: [...seleccion] })
+                  }
+                >
+                  Quitar
+                </Boton>
+                <button
+                  type="button"
+                  className="text-slate-600 hover:underline"
+                  onClick={() => setSeleccion(new Set())}
+                >
+                  Limpiar
+                </button>
+              </>
+            )}
+            <span className="flex gap-2 sm:ml-auto">
               {alDeshacer && (
                 <Boton onClick={alDeshacer} disabled={recalculando}>
+                  <IconoDeshacer />
                   Deshacer
                 </Boton>
               )}
-            </>
-          ) : (
-            <>
-              <span className="w-full text-xs text-slate-500 sm:w-auto">
-                Toque paradas para elegirlas, o dibuje un área.
-              </span>
               <Boton
-                onClick={() => setDibujando(true)}
-                disabled={dibujando || recalculando}
+                variante="primario"
+                disabled={recalculando}
+                onClick={() => {
+                  setEditando(false);
+                  setDibujando(false);
+                  setSeleccion(new Set());
+                }}
               >
-                Dibujar área
+                Listo
               </Boton>
-              <span className="font-medium tabular-nums">
-                {seleccion.size} elegida{seleccion.size === 1 ? '' : 's'}
-              </span>
-              {seleccion.size > 0 && (
-                <>
-                  <select
-                    value=""
-                    disabled={recalculando}
-                    onChange={e =>
-                      e.target.value &&
-                      aplicar({
-                        tipo: 'mover',
-                        grupos: [...seleccion],
-                        cuadrilla: Number(e.target.value),
-                      })
-                    }
-                    className="rounded-lg border border-slate-300 px-2 py-2"
-                    aria-label="Pasar a cuadrilla"
-                  >
-                    <option value="">Pasar a…</option>
-                    {plan.cuadrillas.map(c => (
-                      <option key={c.indice} value={c.indice}>
-                        {c.nombre}
-                        {plan.bases.length > 1
-                          ? ` · ${plan.bases[c.base]?.nombre}`
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Boton
-                    variante="peligro"
-                    disabled={recalculando}
-                    onClick={() =>
-                      aplicar({ tipo: 'quitar', grupos: [...seleccion] })
-                    }
-                  >
-                    Quitar
-                  </Boton>
-                  <button
-                    type="button"
-                    className="text-slate-600 hover:underline"
-                    onClick={() => setSeleccion(new Set())}
-                  >
-                    Limpiar
-                  </button>
-                </>
-              )}
-              {recalculando && (
-                <span className="text-xs text-slate-500">Recalculando…</span>
-              )}
-              <span className="flex gap-2 sm:ml-auto">
-                {alDeshacer && (
-                  <Boton onClick={alDeshacer} disabled={recalculando}>
-                    Deshacer
-                  </Boton>
-                )}
-                <Boton
-                  variante="primario"
-                  disabled={recalculando}
-                  onClick={() => {
-                    setEditando(false);
-                    setDibujando(false);
-                    setSeleccion(new Set());
-                  }}
-                >
-                  Listo
-                </Boton>
-              </span>
-            </>
-          )}
+            </span>
+          </>
+        </div>
+      )}
+
+      {/* Mientras se recalcula, nada se puede tocar. */}
+      {recalculando && (
+        <div
+          className="animar-aparecer fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px]"
+          role="alertdialog"
+          aria-modal="true"
+          aria-busy="true"
+          aria-label="Recalculando rutas"
+        >
+          <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-xl">
+            <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-teal-600 border-t-transparent motion-reduce:animate-none" />
+            <span className="text-sm font-medium text-slate-700">
+              Recalculando rutas…
+            </span>
+          </div>
         </div>
       )}
 
