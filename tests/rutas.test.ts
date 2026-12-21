@@ -14,9 +14,11 @@ import { costo, recorridoCerrado, repartir } from '../shared/rutas/optimizar';
 import {
   generarPlan,
   proveedorEstimado,
+  reorganizarPlan,
   type ConfigPlan,
 } from '../shared/rutas/planificar';
 import { asignarBases } from '../shared/rutas/bases';
+import { dentroDePoligono } from '../shared/rutas/geo';
 import { construirPuntos } from '../shared/rutas/puntos';
 
 const CSV = `Tipo;ID_APOYO;ID_Transformador;CantidadClientes;Latitud;Longitud
@@ -389,5 +391,146 @@ describe('plan completo', () => {
     expect(enCortes).toBeGreaterThanOrEqual(1);
     expect(plan.dias).toBeLessThanOrEqual(1);
     expect(plan.avisos.join(' ')).toMatch(/en SPS.*en Cortés/);
+  });
+
+  it('elige la base por tiempo de manejo, no por línea recta', () => {
+    // En línea recta el punto queda más cerca de A (montaña de por medio),
+    // pero por carretera se llega antes desde B.
+    const a = { nombre: 'A', lat: 15.5, lon: -88, cuadrillas: 1 };
+    const b = { nombre: 'B', lat: 15.8, lon: -87.9, cuadrillas: 1 };
+    const lugares = [{ lat: 15.6, lon: -88, carga: 10 }];
+    expect(asignarBases(lugares, [a, b], false)).toEqual([0]);
+    expect(asignarBases(lugares, [a, b], false, [[70, 25]])).toEqual([1]);
+  });
+
+  it('una base con poco trabajo toma puntos de frontera de la vecina', () => {
+    // A: 1 cuadrilla con 6 puntos propios; B: 1 cuadrilla con 1 punto.
+    // Los 2 de frontera quedan a 20 y 26 minutos (dentro del +50 %).
+    const a = { nombre: 'A', lat: 15.5, lon: -88, cuadrillas: 1 };
+    const b = { nombre: 'B', lat: 15.3, lon: -88.4, cuadrillas: 1 };
+    const lugares = Array.from({ length: 7 }, () => ({
+      lat: 15.4,
+      lon: -88.2,
+      carga: 30,
+    }));
+    const minutos = [
+      [5, 60],
+      [5, 60],
+      [5, 60],
+      [5, 60],
+      [20, 26],
+      [20, 28],
+      [50, 5],
+    ];
+    const r = asignarBases(lugares, [a, b], false, minutos);
+    expect(r).toEqual([0, 0, 0, 0, 1, 1, 1]);
+  });
+});
+
+describe('edición en el mapa', () => {
+  it('dentroDePoligono', () => {
+    const cuadro: [number, number][] = [
+      [15, -88],
+      [15, -87],
+      [16, -87],
+      [16, -88],
+    ];
+    expect(dentroDePoligono(15.5, -87.5, cuadro)).toBe(true);
+    expect(dentroDePoligono(16.5, -87.5, cuadro)).toBe(false);
+  });
+
+  const puntos = Array.from({ length: 12 }, (_, i) => ({
+    fila: i + 1,
+    id: `P${i}`,
+    nombre: '',
+    lat: 15.45 + (i % 4) * 0.01,
+    lon: -88 + Math.floor(i / 4) * 0.01,
+    grupo: '',
+    tipo: '',
+    tiempoMin: 20,
+    sumas: [i + 1],
+    mostrar: [],
+  }));
+  const conf: ConfigPlan = {
+    bases: [{ nombre: 'Base', lat: 15.48, lon: -87.98, cuadrillas: 2 }],
+    automatico: false,
+    diasObjetivo: 1,
+    maxCuadrillas: 10,
+    valorPrincipal: '',
+    minutosPorGrupo: 0,
+    minutosPorPunto: 0,
+    minutosPorUnidad: [0],
+    factorTrafico: 1.5,
+    caminataConMotor: false,
+    trazados: false,
+    jornada: {
+      inicio: '07:00',
+      fin: '16:00',
+      almuerzo: { activo: false, inicio: '12:00', minutos: 60 },
+      fechaInicio: '2026-12-21',
+      sinFinDeSemana: true,
+    },
+  };
+
+  it('quitar paradas las saca del recorrido y de los totales', async () => {
+    const plan = await generarPlan(puntos, conf, proveedorEstimado);
+    const quitar = plan.cuadrillas[0]!.grupos.slice(0, 2);
+    const nuevo = await reorganizarPlan(
+      plan,
+      { tipo: 'quitar', grupos: quitar },
+      conf,
+      proveedorEstimado,
+    );
+    const enRutas = nuevo.cuadrillas.flatMap(c =>
+      c.dias.flatMap(d => d.paradas.map(p => p.grupo)),
+    );
+    expect(enRutas).toHaveLength(10);
+    for (const g of quitar) {
+      expect(enRutas).not.toContain(g);
+      expect(nuevo.grupos[g]!.quitado).toBe(true);
+    }
+    const quitadoSuma = quitar.reduce(
+      (s, g) => s + plan.grupos[g]!.sumas[0]!,
+      0,
+    );
+    expect(nuevo.sumas[0]).toBe(78 - quitadoSuma);
+    // La otra cuadrilla no se recalcula.
+    expect(nuevo.cuadrillas[1]).toBe(plan.cuadrillas[1]);
+  });
+
+  it('mover paradas a otra cuadrilla recalcula las dos', async () => {
+    const plan = await generarPlan(puntos, conf, proveedorEstimado);
+    const mover = plan.cuadrillas[0]!.grupos.slice(0, 3);
+    const nuevo = await reorganizarPlan(
+      plan,
+      { tipo: 'mover', grupos: mover, cuadrilla: 1 },
+      conf,
+      proveedorEstimado,
+    );
+    expect(nuevo.cuadrillas[0]!.puntos).toBe(plan.cuadrillas[0]!.puntos - 3);
+    expect(nuevo.cuadrillas[1]!.puntos).toBe(plan.cuadrillas[1]!.puntos + 3);
+    const de1 = nuevo.cuadrillas[1]!.dias.flatMap(d =>
+      d.paradas.map(p => p.grupo),
+    );
+    for (const g of mover) {
+      expect(de1).toContain(g);
+      expect(nuevo.grupos[g]!.cuadrilla).toBe(1);
+    }
+    expect(nuevo.sumas).toEqual(plan.sumas);
+    // Y un quitado se puede devolver moviéndolo a una cuadrilla.
+    const sinUno = await reorganizarPlan(
+      nuevo,
+      { tipo: 'quitar', grupos: [mover[0]!] },
+      conf,
+      proveedorEstimado,
+    );
+    const devuelto = await reorganizarPlan(
+      sinUno,
+      { tipo: 'mover', grupos: [mover[0]!], cuadrilla: 0 },
+      conf,
+      proveedorEstimado,
+    );
+    expect(devuelto.grupos[mover[0]!]!.quitado).toBe(false);
+    expect(devuelto.sumas).toEqual(plan.sumas);
   });
 });

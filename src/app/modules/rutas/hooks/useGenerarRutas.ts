@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   generarPlan,
+  reorganizarPlan,
+  type CambioPlan,
   type ConfigPlan,
   type Plan,
 } from '@shared/rutas/planificar';
@@ -17,10 +19,16 @@ export function useGenerarRutas() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const corriendo = useRef(false);
+  // Para recalcular tras editar en el mapa, y para deshacer.
+  const configUsada = useRef<ConfigPlan | null>(null);
+  const [anteriores, setAnteriores] = useState<Plan[]>([]);
+  const [recalculando, setRecalculando] = useState(false);
 
   const generar = useCallback(async (puntos: Punto[], config: ConfigPlan) => {
     if (corriendo.current) return;
     corriendo.current = true;
+    configUsada.current = config;
+    setAnteriores([]);
     setError(null);
     setAvance({ porcentaje: 0, mensaje: 'Iniciando…' });
     try {
@@ -58,8 +66,50 @@ export function useGenerarRutas() {
 
   const limpiar = useCallback(() => {
     setPlan(null);
+    setAnteriores([]);
     setError(null);
   }, []);
 
-  return { generar, avance, plan, error, limpiar };
+  /** Quita o mueve paradas y recalcula las cuadrillas afectadas. */
+  const editar = useCallback(
+    async (cambio: CambioPlan) => {
+      const config = configUsada.current;
+      if (!plan || !config || corriendo.current) return;
+      corriendo.current = true;
+      setRecalculando(true);
+      try {
+        const nuevo = await reorganizarPlan(
+          plan,
+          cambio,
+          config,
+          proveedorApi(() => {}),
+        );
+        setAnteriores(a => [...a, plan].slice(-20));
+        setPlan(nuevo);
+      } finally {
+        corriendo.current = false;
+        setRecalculando(false);
+      }
+    },
+    [plan],
+  );
+
+  const deshacer = useCallback(() => {
+    const previo = anteriores[anteriores.length - 1];
+    if (!previo || corriendo.current) return;
+    setPlan(previo);
+    setAnteriores(anteriores.slice(0, -1));
+  }, [anteriores]);
+
+  return {
+    generar,
+    avance,
+    plan,
+    error,
+    limpiar,
+    editar,
+    deshacer,
+    puedeDeshacer: anteriores.length > 0,
+    recalculando,
+  };
 }

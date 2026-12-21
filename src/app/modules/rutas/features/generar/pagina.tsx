@@ -91,7 +91,17 @@ export default function PaginaGenerar() {
   const [mapeo, setMapeo] = useState<Mapeo>([]);
   const [valorPrincipal, setValorPrincipal] = useState('');
   const [config, setConfig] = useState<DatosConfigRutas>(configRecordada);
-  const { generar, avance, plan, error, limpiar } = useGenerarRutas();
+  const {
+    generar,
+    avance,
+    plan,
+    error,
+    limpiar,
+    editar,
+    deshacer,
+    puedeDeshacer,
+    recalculando,
+  } = useGenerarRutas();
 
   // Con un archivo cargado: avisar antes de salir y no actualizar la app.
   useEffect(() => {
@@ -349,6 +359,9 @@ export default function PaginaGenerar() {
               archivo={archivo.nombre}
               alVolver={() => setPaso(2)}
               alNuevo={nuevo}
+              alEditar={editar}
+              alDeshacer={puedeDeshacer ? deshacer : undefined}
+              recalculando={recalculando}
             />
           )}
         </>

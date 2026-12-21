@@ -1,6 +1,6 @@
 import type { ModoRuteo } from '../constantes';
 import { colorCuadrilla, nombreCuadrilla } from './colores';
-import { asignarBases, type Base } from './bases';
+import { asignarBases, minutosEstimados, type Base } from './bases';
 import { armarCronograma, type ConfigJornada, type Dia } from './cronograma';
 import { matrizEstimada } from './geo';
 import { construirGrupos, minutosServicio, type Grupo } from './grupos';
@@ -19,6 +19,12 @@ export interface ProveedorRuteo {
     modo: ModoRuteo,
     puntos: Coord[],
   ): Promise<{ geometria: Coord[]; estimado: boolean }>;
+  /** Segundos de cada origen a cada destino (matriz rectangular). */
+  tiempos(
+    modo: ModoRuteo,
+    origenes: Coord[],
+    destinos: Coord[],
+  ): Promise<{ segundos: number[][]; estimada: boolean }>;
 }
 
 /** Proveedor sin motor: línea recta por un factor de rodeo. */
@@ -28,6 +34,15 @@ export const proveedorEstimado: ProveedorRuteo = {
   },
   async trazado(_modo, puntos) {
     return { geometria: puntos, estimado: true };
+  },
+  async tiempos(modo, origenes, destinos) {
+    const m = matrizEstimada([...origenes, ...destinos], modo).segundos;
+    return {
+      segundos: origenes.map((_, i) =>
+        destinos.map((_, j) => m[i]![origenes.length + j]!),
+      ),
+      estimada: true,
+    };
   },
 };
 
@@ -54,7 +69,10 @@ export interface GrupoPlan extends Grupo {
   ordenCaminata: number[];
   caminataMin: number;
   servicioMin: number;
+  /** Índice en `Plan.cuadrillas`; -1 si se quitó del plan. */
   cuadrilla: number;
+  /** Quitado a mano en el mapa: no se visita ni se suma. */
+  quitado: boolean;
   dia: number;
   llegada: number;
   salida: number;
@@ -149,7 +167,22 @@ export async function generarPlan(
 
   avance(42, 'Repartiendo entre bases…');
   const bases = config.bases;
-  const baseDe = asignarBases(lugares, bases, config.automatico);
+  // Manejo desde cada base por carretera: en línea recta, una montaña
+  // puede hacer parecer cerca una base que por calle queda lejos.
+  let minutosBase = minutosEstimados(lugares, bases);
+  if (bases.length > 1) {
+    const t = await proveedor.tiempos(
+      'vehiculo',
+      bases.map(b => [b.lat, b.lon] as Coord),
+      lugares.map(l => [l.lat, l.lon] as Coord),
+    );
+    if (t.estimada)
+      avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
+    minutosBase = lugares.map((_, i) =>
+      bases.map((_, b) => t.segundos[b]![i]! / 60),
+    );
+  }
+  const baseDe = asignarBases(lugares, bases, config.automatico, minutosBase);
 
   const gruposPlan: GrupoPlan[] = grupos.map((g, i) => ({
     ...g,
@@ -157,6 +190,7 @@ export async function generarPlan(
     caminataMin: caminatas[i]!.minutos,
     servicioMin: servicio[i]!,
     cuadrilla: 0,
+    quitado: false,
     dia: 0,
     llegada: 0,
     salida: 0,
@@ -271,6 +305,22 @@ async function armarCuadrilla(
   proveedor: ProveedorRuteo,
   avisos: Set<string>,
 ): Promise<CuadrillaPlan> {
+  if (!miembros.length) {
+    return {
+      indice,
+      base,
+      nombre: nombreCuadrilla(indice),
+      color: colorCuadrilla(indice),
+      grupos: [],
+      dias: [],
+      sumas: Array.from({ length: nSumas }, () => 0),
+      puntos: 0,
+      minutosServicio: 0,
+      minutosViaje: 0,
+      kmVehiculo: 0,
+      trazados: [],
+    };
+  }
   const coords: Coord[] = [
     coordBase,
     ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
@@ -346,6 +396,82 @@ async function armarCuadrilla(
     minutosViaje,
     kmVehiculo: metros / 1000,
     trazados,
+  };
+}
+
+/** Cambio hecho a mano sobre el plan (desde el mapa). */
+export type CambioPlan =
+  | { tipo: 'quitar'; grupos: number[] }
+  | { tipo: 'mover'; grupos: number[]; cuadrilla: number };
+
+/**
+ * Aplica un cambio hecho a mano y recalcula solo las cuadrillas que tocó:
+ * orden de visita, cronograma, kilómetros y trazado. Lo demás queda igual.
+ */
+export async function reorganizarPlan(
+  plan: Plan,
+  cambio: CambioPlan,
+  config: ConfigPlan,
+  proveedor: ProveedorRuteo,
+): Promise<Plan> {
+  const avisos = new Set(plan.avisos);
+  const grupos: GrupoPlan[] = plan.grupos.map(g => ({ ...g }));
+  const tocadas = new Set<number>();
+  for (const gi of cambio.grupos) {
+    const g = grupos[gi];
+    if (!g) continue;
+    if (g.cuadrilla >= 0) tocadas.add(g.cuadrilla);
+    if (cambio.tipo === 'quitar') {
+      g.quitado = true;
+      g.cuadrilla = -1;
+    } else {
+      g.quitado = false;
+      g.cuadrilla = cambio.cuadrilla;
+      tocadas.add(cambio.cuadrilla);
+    }
+  }
+  const nSumas = grupos[0]?.sumas.length ?? 0;
+  const lugares = grupos.map(g => ({
+    lat: g.puntos[g.principal]!.lat,
+    lon: g.puntos[g.principal]!.lon,
+  }));
+  const servicio = grupos.map(g => g.servicioMin);
+  const cuadrillas: CuadrillaPlan[] = [];
+  for (const c of plan.cuadrillas) {
+    if (!tocadas.has(c.indice)) {
+      cuadrillas.push(c);
+      continue;
+    }
+    const base = plan.bases[c.base]!;
+    const miembros = grupos.flatMap((g, i) =>
+      !g.quitado && g.cuadrilla === c.indice ? [i] : [],
+    );
+    cuadrillas.push(
+      await armarCuadrilla(
+        c.indice,
+        c.base,
+        [base.lat, base.lon],
+        miembros,
+        lugares,
+        servicio,
+        grupos,
+        nSumas,
+        config,
+        proveedor,
+        avisos,
+      ),
+    );
+  }
+  return {
+    bases: plan.bases,
+    grupos,
+    cuadrillas,
+    sumas: sumarVectores(
+      grupos.filter(g => !g.quitado).map(g => g.sumas),
+      nSumas,
+    ),
+    dias: Math.max(0, ...cuadrillas.map(c => c.dias.length)),
+    avisos: [...avisos],
   };
 }
 

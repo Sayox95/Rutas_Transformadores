@@ -86,6 +86,47 @@ export function proveedorApi(
       return { segundos, metros, estimada: algunaEstimada };
     },
 
+    async tiempos(modo: ModoRuteo, origenes: Coord[], destinos: Coord[]) {
+      const todos = [...origenes, ...destinos];
+      const est = matrizEstimada(todos, modo).segundos;
+      const segundos = origenes.map((_, i) =>
+        destinos.map((_, j) => est[i]![origenes.length + j]!),
+      );
+      let estimada = false;
+      // Orígenes (pocos: las bases) contra bloques de destinos.
+      const porBloque = Math.max(
+        1,
+        Math.min(
+          TOPES_RUTEO.puntosPorPedido - origenes.length,
+          Math.floor(
+            TOPES_RUTEO.celdasPorMatriz / Math.max(1, origenes.length),
+          ),
+        ),
+      );
+      for (let b = 0; b < destinos.length; b += porBloque) {
+        const cols = destinos.slice(b, b + porBloque);
+        const r = await pedir(() =>
+          apiRutas.matriz({
+            modo,
+            puntos: [...origenes, ...cols],
+            origenes: origenes.map((_, i) => i),
+            destinos: cols.map((_, j) => origenes.length + j),
+          }),
+        );
+        if (!r) {
+          estimada = true;
+          continue;
+        }
+        for (let i = 0; i < origenes.length; i++) {
+          for (let j = 0; j < cols.length; j++) {
+            const s = r.duraciones[i]?.[j];
+            if (s !== null && s !== undefined) segundos[i]![b + j] = s;
+          }
+        }
+      }
+      return { segundos, estimada };
+    },
+
     async trazado(modo: ModoRuteo, puntos: Coord[]) {
       const tope = TOPES_RUTEO.puntosPorTrazado;
       const geometria: Coord[] = [];

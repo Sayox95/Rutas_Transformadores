@@ -38,12 +38,18 @@ Se construye con los **lineamientos UTCD para la nube** (skill
   principal (valor elegido de **Tipo**, o el más central).
 - El reparto entre cuadrillas equilibra horas de trabajo.
 - **Bases de salida**: una o varias, cada una con sus cuadrillas. Cada punto va
-  a su base más cercana: ninguna cuadrilla cruza al territorio de otra base.
-  Con cuadrillas fijas, una base con más trabajo que su parte (proporcional a
-  sus cuadrillas, +10 %) solo cede puntos de frontera (otra base a no más de
-  30 % o 3 km extra); si aun así una base termina 2 o más días después que
-  otra, se avisa para mover cuadrillas. En **automático** cada base calcula
-  cuántas cuadrillas necesita. Cada cuadrilla sale de su base y vuelve a ella.
+  a la base con **menos manejo por carretera** (matriz del motor; la línea
+  recta cruza montañas). Con cuadrillas fijas se equilibra solo con puntos de
+  frontera (otra base a no más de +50 % o +10 min de manejo): pasan si en la
+  base que recibe cada cuadrilla queda con menos trabajo. Si una base termina 2
+  o más días después que otra, se avisa para mover cuadrillas. En
+  **automático** cada base calcula cuántas cuadrillas necesita. Cada cuadrilla
+  sale de su base y vuelve a ella.
+- **Edición en el mapa** (resultado): se eligen paradas tocándolas o con un
+  área dibujada; se pueden quitar o pasar a otra cuadrilla, y se recalculan
+  solo las cuadrillas tocadas (orden, cronograma, km, trazado). Los quitados
+  se ven en gris al editar, no se descargan y se devuelven pasándolos a una
+  cuadrilla. Hay deshacer.
 - Coordenadas válidas: Honduras (latitud 12 a 17, longitud −90 a −83).
 - En el navegador solo se recuerdan la configuración y el mapeo de columnas
   (nunca datos del archivo).

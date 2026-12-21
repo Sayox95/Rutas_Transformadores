@@ -38,3 +38,22 @@ export function matrizEstimada(
     segundos: metros.map(f => f.map(m => (m / 1000 / kmh) * 3600)),
   };
 }
+
+/** Si un punto está dentro de un polígono [lat, lon] (rayo hacia el este). */
+export function dentroDePoligono(
+  lat: number,
+  lon: number,
+  vertices: [number, number][],
+): boolean {
+  let dentro = false;
+  for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+    const [ai, oi] = vertices[i]!;
+    const [aj, oj] = vertices[j]!;
+    if (
+      ai > lat !== aj > lat &&
+      lon < ((oj - oi) * (lat - ai)) / (aj - ai) + oi
+    )
+      dentro = !dentro;
+  }
+  return dentro;
+}
