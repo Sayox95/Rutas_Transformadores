@@ -8,7 +8,12 @@ import {
 } from '@shared/rutas/planificar';
 import type { Punto } from '@shared/rutas/puntos';
 import { apiRutas } from '../api';
-import { proveedorApi } from '../models/proveedor-api';
+import { proveedorApi, type ResumenConsultas } from '../models/proveedor-api';
+
+/** Cómo fue la última generación: tiempo y quién respondió. */
+export interface Medicion extends ResumenConsultas {
+  segundos: number;
+}
 
 /** Genera el plan consultando el motor por la API, con avance visible. */
 export function useGenerarRutas() {
@@ -23,6 +28,7 @@ export function useGenerarRutas() {
   const configUsada = useRef<ConfigPlan | null>(null);
   const [anteriores, setAnteriores] = useState<Plan[]>([]);
   const [recalculando, setRecalculando] = useState(false);
+  const [medicion, setMedicion] = useState<Medicion | null>(null);
 
   const generar = useCallback(async (puntos: Punto[], config: ConfigPlan) => {
     if (corriendo.current) return;
@@ -31,6 +37,8 @@ export function useGenerarRutas() {
     setAnteriores([]);
     setError(null);
     setAvance({ porcentaje: 0, mensaje: 'Iniciando…' });
+    setMedicion(null);
+    const inicio = Date.now();
     try {
       const proveedor = proveedorApi(mensaje =>
         setAvance(a => ({ porcentaje: a?.porcentaje ?? 0, mensaje })),
@@ -47,6 +55,10 @@ export function useGenerarRutas() {
         );
       }
       setPlan(p);
+      setMedicion({
+        ...proveedor.resumen(),
+        segundos: Math.round((Date.now() - inicio) / 1000),
+      });
       // Solo cantidades: el contenido del archivo no sale del navegador.
       void apiRutas
         .registrar({
@@ -66,6 +78,7 @@ export function useGenerarRutas() {
 
   const limpiar = useCallback(() => {
     setPlan(null);
+    setMedicion(null);
     setAnteriores([]);
     setError(null);
   }, []);
@@ -105,6 +118,7 @@ export function useGenerarRutas() {
     generar,
     avance,
     plan,
+    medicion,
     error,
     limpiar,
     editar,

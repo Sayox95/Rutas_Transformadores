@@ -26,6 +26,17 @@ const escapar = (s: string) =>
   s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 const GRIS = '#94a3b8';
+/** Con más paradas a la vista, los números se ocultan para que el mapa no se trabe. */
+const MAX_ETIQUETAS = 250;
+
+interface Parada {
+  circulo: L.CircleMarker;
+  lat: number;
+  lon: number;
+  texto: string;
+  color: string;
+  elegido: boolean;
+}
 
 /** Mapa del resultado: bases, paradas por cuadrilla, puntos a pie y trazados. */
 export function Mapa({
@@ -44,23 +55,68 @@ export function Mapa({
   const mapa = useRef<L.Map | null>(null);
   const capa = useRef<L.LayerGroup | null>(null);
   const capaDibujo = useRef<L.LayerGroup | null>(null);
+  const capaEtiquetas = useRef<L.LayerGroup | null>(null);
+  const paradas = useRef<Parada[]>([]);
+  const conEtiquetas = useRef<boolean | null>(null);
+  // Al dibujar, tocar una parada pone una esquina en vez de elegirla.
+  const dibujandoRef = useRef(dibujando);
+  dibujandoRef.current = dibujando;
   const encuadre = useRef('');
   const [vertices, setVertices] = useState<Coord[]>([]);
+
+  /**
+   * Las paradas se dibujan en el lienzo (liviano aun con miles). Los números
+   * van encima solo si a la vista quedan pocas; son de solo lectura: el toque
+   * lo recibe el círculo de abajo.
+   */
+  function ponerEtiquetas() {
+    const m = mapa.current;
+    const capa = capaEtiquetas.current;
+    if (!m || !capa) return;
+    capa.clearLayers();
+    const vista = m.getBounds().pad(0.1);
+    const dentro = paradas.current.filter(p => vista.contains([p.lat, p.lon]));
+    const mostrar = dentro.length <= MAX_ETIQUETAS;
+    if (mostrar !== conEtiquetas.current) {
+      conEtiquetas.current = mostrar;
+      for (const p of paradas.current) p.circulo.setRadius(mostrar ? 11 : 6);
+    }
+    if (!mostrar) return;
+    for (const p of dentro) {
+      L.marker([p.lat, p.lon], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div style="min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:${p.color};color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:600 11px system-ui;box-shadow:${
+            p.elegido ? '0 0 0 3px #0f172a' : '0 1px 3px #0005'
+          };transform:scale(${p.elegido ? 1.2 : 1})">${p.texto}</div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: p.elegido ? 500 : 0,
+      }).addTo(capa);
+    }
+  }
 
   const inicio = plan.bases[0]!;
   useEffect(() => {
     if (!div.current || mapa.current) return;
-    const m = L.map(div.current, { preferCanvas: true }).setView(
-      [inicio.lat, inicio.lon],
-      13,
-    );
+    // Sin teclado: Leaflet enfoca el mapa al tocarlo y, si está cortado
+    // abajo, la página salta entre el inicio y el fin del toque.
+    const m = L.map(div.current, {
+      preferCanvas: true,
+      keyboard: false,
+    }).setView([inicio.lat, inicio.lon], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
     }).addTo(m);
     capa.current = L.layerGroup().addTo(m);
+    capaEtiquetas.current = L.layerGroup().addTo(m);
     capaDibujo.current = L.layerGroup().addTo(m);
     mapa.current = m;
+    m.on('moveend', () => ponerEtiquetas());
     // El contenedor puede medirse oculto: se ajusta al hacerse visible.
     const obs = new ResizeObserver(() => m.invalidateSize());
     obs.observe(div.current);
@@ -82,6 +138,8 @@ export function Mapa({
     const g = capa.current;
     if (!m || !g) return;
     g.clearLayers();
+    paradas.current = [];
+    conEtiquetas.current = null;
     const varias = plan.bases.length > 1;
     const limites = L.latLngBounds([]);
     plan.bases.forEach((b, bi) => {
@@ -106,30 +164,36 @@ export function Mapa({
         .addTo(g);
     });
 
-    /** Marcador de una parada: número, color y anillo si está elegida. */
+    /** Parada: círculo en el lienzo; el número lo pone ponerEtiquetas. */
     const marcador = (
       gi: number,
       texto: string,
       color: string,
-      ficha: string,
+      ficha: () => string,
     ) => {
       const grupo = plan.grupos[gi]!;
       const principal = grupo.puntos[grupo.principal]!;
       const elegido = seleccion?.has(gi) ?? false;
-      const mk = L.marker([principal.lat, principal.lon], {
-        icon: L.divIcon({
-          className: '',
-          html: `<div style="min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:${color};color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:600 11px system-ui;box-shadow:${
-            elegido ? '0 0 0 3px #0f172a' : '0 1px 3px #0005'
-          };transform:scale(${elegido ? 1.2 : 1})">${texto}</div>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11],
-        }),
-        zIndexOffset: elegido ? 500 : 0,
+      const circulo = L.circleMarker([principal.lat, principal.lon], {
+        radius: 6,
+        color: elegido ? '#0f172a' : '#fff',
+        weight: elegido ? 3 : 2,
+        fillColor: color,
+        fillOpacity: 1,
       });
-      if (editando) mk.on('click', () => alAlternar?.(gi));
-      else mk.bindPopup(ficha);
-      mk.addTo(g);
+      if (editando)
+        circulo.on('click', () => !dibujandoRef.current && alAlternar?.(gi));
+      else circulo.bindPopup(ficha);
+      circulo.addTo(g);
+      if (elegido) circulo.bringToFront();
+      paradas.current.push({
+        circulo,
+        lat: principal.lat,
+        lon: principal.lon,
+        texto,
+        color,
+        elegido,
+      });
       limites.extend([principal.lat, principal.lon]);
     };
 
@@ -149,17 +213,20 @@ export function Mapa({
         d.paradas.forEach((p, orden) => {
           const grupo = plan.grupos[p.grupo]!;
           const principal = grupo.puntos[grupo.principal]!;
-          const sumas = grupo.sumas
-            .map(
-              (v, i) =>
-                `${escapar(titulosSumar[i] ?? '')}: <b>${v.toLocaleString('es-HN')}</b>`,
-            )
-            .join('<br>');
-          const ficha = `<b>${escapar(c.nombre)} · Día ${d.numero} · #${orden + 1}</b><br>${escapar(
-            grupo.clave,
-          )}${principal.nombre ? ` · ${escapar(principal.nombre)}` : ''}<br>${aHora(p.llegada)}–${aHora(
-            p.salida,
-          )} · ${grupo.puntos.length} punto${grupo.puntos.length === 1 ? '' : 's'}${sumas ? `<br>${sumas}` : ''}`;
+          // La ficha se arma al abrirla, no por cada parada dibujada.
+          const ficha = () => {
+            const sumas = grupo.sumas
+              .map(
+                (v, i) =>
+                  `${escapar(titulosSumar[i] ?? '')}: <b>${v.toLocaleString('es-HN')}</b>`,
+              )
+              .join('<br>');
+            return `<b>${escapar(c.nombre)} · Día ${d.numero} · #${orden + 1}</b><br>${escapar(
+              grupo.clave,
+            )}${principal.nombre ? ` · ${escapar(principal.nombre)}` : ''}<br>${aHora(p.llegada)}–${aHora(
+              p.salida,
+            )} · ${grupo.puntos.length} punto${grupo.puntos.length === 1 ? '' : 's'}${sumas ? `<br>${sumas}` : ''}`;
+          };
           // Puntos a pie del grupo y su recorrido.
           if (grupo.puntos.length > 1) {
             L.polyline(
@@ -183,7 +250,11 @@ export function Mapa({
                 fillColor: c.color,
                 fillOpacity: 0.9,
               });
-              if (editando) cm.on('click', () => alAlternar?.(p.grupo));
+              if (editando)
+                cm.on(
+                  'click',
+                  () => !dibujandoRef.current && alAlternar?.(p.grupo),
+                );
               else
                 cm.bindPopup(
                   `<b>${escapar(pt.id)}</b>${pt.nombre ? `<br>${escapar(pt.nombre)}` : ''}<br>Grupo ${escapar(grupo.clave)}`,
@@ -206,7 +277,8 @@ export function Mapa({
           gi,
           '×',
           GRIS,
-          `<b>${escapar(grupo.clave)}</b>${principal.nombre ? `<br>${escapar(principal.nombre)}` : ''}<br>Quitado`,
+          () =>
+            `<b>${escapar(grupo.clave)}</b>${principal.nombre ? `<br>${escapar(principal.nombre)}` : ''}<br>Quitado`,
         );
       });
     }
@@ -217,6 +289,7 @@ export function Mapa({
       encuadre.current = clave;
       m.fitBounds(limites, { padding: [30, 30], maxZoom: 16, animate: false });
     }
+    ponerEtiquetas();
   }, [
     plan,
     visibles,

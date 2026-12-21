@@ -97,6 +97,7 @@ export default function PaginaGenerar() {
     generar,
     avance,
     plan,
+    medicion,
     error,
     limpiar,
     editar,
@@ -394,6 +395,7 @@ export default function PaginaGenerar() {
                 alEditar={editar}
                 alDeshacer={puedeDeshacer ? deshacer : undefined}
                 recalculando={recalculando}
+                medicion={medicion}
               />
             )}
           </>

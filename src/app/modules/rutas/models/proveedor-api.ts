@@ -9,6 +9,14 @@ const BLOQUE = 50;
 
 const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+/** Cuántas consultas respondió cada fuente, para el resumen del resultado. */
+export interface ResumenConsultas {
+  porMotor: Record<string, number>;
+  cache: number;
+  estimadas: number;
+  pausas: number;
+}
+
 /**
  * Proveedor que consulta el motor por la API, en bloques que respetan los
  * topes del servidor. Si el motor no responde o se agota la cuota, estima en
@@ -18,10 +26,27 @@ export function proveedorApi(
   alEsperar: (mensaje: string) => void,
 ): ProveedorRuteo & {
   agotado: () => boolean;
+  resumen: () => ResumenConsultas;
 } {
   let agotado = false;
+  const cuenta: ResumenConsultas = {
+    porMotor: {},
+    cache: 0,
+    estimadas: 0,
+    pausas: 0,
+  };
 
-  async function pedir<T>(fn: () => Promise<T>): Promise<T | null> {
+  async function pedir<T extends { motor: string; cache: boolean }>(
+    fn: () => Promise<T>,
+  ): Promise<T | null> {
+    const r = await intentar(fn);
+    if (!r) cuenta.estimadas++;
+    else if (r.cache) cuenta.cache++;
+    else cuenta.porMotor[r.motor] = (cuenta.porMotor[r.motor] ?? 0) + 1;
+    return r;
+  }
+
+  async function intentar<T>(fn: () => Promise<T>): Promise<T | null> {
     if (agotado) return null;
     for (let intento = 0; intento < 4; intento++) {
       try {
@@ -29,6 +54,7 @@ export function proveedorApi(
       } catch (e) {
         if (e instanceof ErrorApi && e.status === 429) {
           if (e.message.includes('minuto')) {
+            cuenta.pausas++;
             alEsperar(
               'Pausa breve por el límite de consultas por minuto; sigue sola…',
             );
@@ -45,6 +71,7 @@ export function proveedorApi(
 
   return {
     agotado: () => agotado,
+    resumen: () => cuenta,
 
     async matriz(modo: ModoRuteo, puntos: Coord[]) {
       const n = puntos.length;

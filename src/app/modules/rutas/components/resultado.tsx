@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import type { Dia } from '@shared/rutas/cronograma';
 import { aHora } from '@shared/rutas/fechas';
 import type { CambioPlan, Plan } from '@shared/rutas/planificar';
+import type { Medicion } from '../hooks/useGenerarRutas';
 import { duracion, numero } from '@common/formato';
 import { tonos } from '@common/tonos';
 import { useAvisos } from '@components/avisos';
@@ -39,6 +40,30 @@ interface Props {
   alEditar?: (cambio: CambioPlan) => Promise<void>;
   alDeshacer?: () => void;
   recalculando?: boolean;
+  /** Tiempo y fuentes de la última generación. */
+  medicion?: Medicion | null;
+}
+
+const NOMBRE_MOTOR: Record<string, string> = {
+  openrouteservice: 'openrouteservice',
+  osrm: 'OSRM (respaldo)',
+};
+
+/** «Generado en 4:12 · 180 openrouteservice, 16 OSRM (respaldo)…» */
+function textoMedicion(m: Medicion): string {
+  const partes = [
+    ...Object.entries(m.porMotor).map(
+      ([motor, n]) => `${n} ${NOMBRE_MOTOR[motor] ?? motor}`,
+    ),
+    m.cache ? `${m.cache} de la caché` : '',
+    m.estimadas ? `${m.estimadas} en línea recta` : '',
+  ].filter(Boolean);
+  const reloj = `${Math.floor(m.segundos / 60)}:${String(m.segundos % 60).padStart(2, '0')}`;
+  return `Generado en ${reloj}${partes.length ? ` · consultas: ${partes.join(', ')}` : ''}${
+    m.pausas
+      ? ` · ${m.pausas} pausa${m.pausas === 1 ? '' : 's'} por el límite por minuto`
+      : ''
+  }.`;
 }
 
 /** Resultado: totales, mapa, rutas por cuadrilla y cronograma por día. */
@@ -51,6 +76,7 @@ export function Resultado({
   alEditar,
   alDeshacer,
   recalculando = false,
+  medicion,
 }: Props) {
   const avisar = useAvisos();
   const [editando, setEditando] = useState(false);
@@ -491,6 +517,10 @@ export function Resultado({
           ))}
         </div>
       </div>
+
+      {medicion && (
+        <p className="text-xs text-slate-400">{textoMedicion(medicion)}</p>
+      )}
     </div>
   );
 }
