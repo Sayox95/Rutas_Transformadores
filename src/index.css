@@ -52,7 +52,63 @@ body,
   animation: pulso 1.6s ease-in-out infinite;
 }
 
+/* Espera larga: brillo que recorre la barra y tres puntos que laten. */
+@keyframes brillo {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.barra-brillo {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.55),
+    transparent
+  );
+  animation: brillo 1.4s ease-in-out infinite;
+}
+@keyframes latido {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.puntos-espera {
+  display: inline-flex;
+  gap: 3px;
+}
+.puntos-espera span {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #0d9488;
+  animation: latido 1.2s ease-in-out infinite;
+}
+.puntos-espera span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.puntos-espera span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .barra-brillo,
+  .puntos-espera span {
+    animation: none;
+  }
+  .barra-brillo {
+    display: none;
+  }
+
   .animar-aparecer,
   .animar-subir,
   .animar-fundir,

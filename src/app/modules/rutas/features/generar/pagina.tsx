@@ -1,5 +1,5 @@
-import { MAX_CUADRILLAS } from '@shared/constantes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MAX_CUADRILLAS } from '@shared/constantes';
 import type { DatosConfigRutas } from '@shared/esquemas';
 import {
   huellaEncabezados,
@@ -17,6 +17,7 @@ import { useConfirmar } from '@components/confirmar';
 import { PasoArchivo } from '../../components/paso-archivo';
 import { PasoColumnas } from '../../components/paso-columnas';
 import { PasoConfiguracion } from '../../components/paso-configuracion';
+import { Progreso } from '../../components/progreso';
 import { Resultado } from '../../components/resultado';
 import { useGenerarRutas } from '../../hooks/useGenerarRutas';
 import { leerArchivo, type Archivo } from '../../models/leer-archivo';
@@ -370,15 +371,10 @@ export default function PaginaGenerar() {
         {paso === 3 && (
           <>
             {avance && (
-              <div className="mx-auto max-w-md space-y-2 py-16 text-center">
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className="h-full rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
-                    style={{ width: `${avance.porcentaje}%` }}
-                  />
-                </div>
-                <p className="text-sm text-slate-600">{avance.mensaje}</p>
-              </div>
+              <Progreso
+                porcentaje={avance.porcentaje}
+                mensaje={avance.mensaje}
+              />
             )}
             {error && (
               <div className="animar-aparecer mx-auto max-w-md space-y-3 py-10 text-center">

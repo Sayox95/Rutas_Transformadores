@@ -29,7 +29,9 @@ export function proveedorApi(
       } catch (e) {
         if (e instanceof ErrorApi && e.status === 429) {
           if (e.message.includes('minuto')) {
-            alEsperar('Esperando al motor de ruteo…');
+            alEsperar(
+              'Pausa breve por el límite de consultas por minuto; sigue sola…',
+            );
             await esperar(20_000);
             continue;
           }
