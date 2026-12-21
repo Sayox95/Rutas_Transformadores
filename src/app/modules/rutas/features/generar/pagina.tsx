@@ -156,6 +156,11 @@ export default function PaginaGenerar() {
     [mapeo, valorPrincipal],
   );
   const hayGrupos = mapeo.some(d => d.rol === 'grupo');
+  // Se puede volver a las rutas sin recalcular mientras las columnas sigan
+  // igual que cuando se generaron.
+  const [firmaPlan, setFirmaPlan] = useState('');
+  const firmaActual = JSON.stringify({ mapeo, valorPrincipal });
+  const puedeVolver = !!plan && !avance && firmaPlan === firmaActual;
   const encabezados = useMemo(
     () => ({
       sumar: mapeo.flatMap((d, i) =>
@@ -180,7 +185,19 @@ export default function PaginaGenerar() {
   };
 
   const alGenerar = async (d: DatosConfigRutas) => {
+    if (
+      puedeVolver &&
+      !(await confirmar({
+        titulo: 'Generar de nuevo',
+        texto:
+          'Las rutas actuales y los cambios hechos en el mapa se reemplazarán por unas nuevas. Si solo quería revisar la configuración, use «Volver a las rutas».',
+        aceptar: 'Generar de nuevo',
+      }))
+    ) {
+      return;
+    }
     setConfig(d);
+    setFirmaPlan(firmaActual);
     const { fechaInicio: _f, ...recordar } = d;
     localStorage.setItem(CLAVE_CONFIG, JSON.stringify(recordar));
     const plano: ConfigPlan = {
@@ -218,8 +235,11 @@ export default function PaginaGenerar() {
       archivo &&
       !(await confirmar({
         titulo: 'Cargar otro archivo',
-        texto: 'Se descartará el resultado actual.',
-        aceptar: 'Continuar',
+        texto: plan
+          ? 'Las rutas generadas y los cambios hechos en el mapa se perderán: no se guardan en ningún lado. Si las necesita, descárguelas antes.'
+          : 'Se descartará el archivo cargado y su configuración de columnas quedará recordada.',
+        aceptar: plan ? 'Descartar y cargar otro' : 'Continuar',
+        peligro: !!plan,
       }))
     ) {
       return;
@@ -237,17 +257,27 @@ export default function PaginaGenerar() {
         <ol className="flex flex-wrap items-center gap-1 text-xs">
           {PASOS.map((p, i) => (
             <li key={p} className="flex items-center gap-1">
-              <span
-                className={`rounded-full px-2.5 py-1 ${
-                  i === paso
-                    ? 'bg-teal-700 text-white'
-                    : i < paso
-                      ? 'bg-teal-100 text-teal-800'
-                      : 'bg-slate-200 text-slate-500'
-                }`}
-              >
-                {i + 1}. {p}
-              </span>
+              {i === 3 && puedeVolver && paso !== 3 ? (
+                <button
+                  type="button"
+                  onClick={() => setPaso(3)}
+                  className="rounded-full bg-teal-100 px-2.5 py-1 text-teal-800 underline-offset-2 hover:underline"
+                >
+                  {i + 1}. {p}
+                </button>
+              ) : (
+                <span
+                  className={`rounded-full px-2.5 py-1 ${
+                    i === paso
+                      ? 'bg-teal-700 text-white'
+                      : i < paso
+                        ? 'bg-teal-100 text-teal-800'
+                        : 'bg-slate-200 text-slate-500'
+                  }`}
+                >
+                  {i + 1}. {p}
+                </span>
+              )}
               {i < PASOS.length - 1 && (
                 <span className="text-slate-300">›</span>
               )}
@@ -328,6 +358,7 @@ export default function PaginaGenerar() {
           generando={!!avance}
           alVolver={() => setPaso(1)}
           alGenerar={alGenerar}
+          alVerRutas={puedeVolver ? () => setPaso(3) : undefined}
         />
       )}
 

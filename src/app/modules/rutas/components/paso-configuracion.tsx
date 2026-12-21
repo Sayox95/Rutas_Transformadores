@@ -12,6 +12,8 @@ interface Props {
   generando: boolean;
   alVolver: () => void;
   alGenerar: (d: DatosConfigRutas) => void;
+  /** Si ya hay rutas generadas: volver a ellas sin recalcular. */
+  alVerRutas?: () => void;
 }
 
 const Seccion = ({
@@ -34,6 +36,7 @@ export function PasoConfiguracion({
   generando,
   alVolver,
   alGenerar,
+  alVerRutas,
 }: Props) {
   const avisar = useAvisos();
   const { register, handleSubmit, control, watch, setValue, formState } =
@@ -323,13 +326,21 @@ export function PasoConfiguracion({
         <Boton className="flex-auto sm:flex-none" onClick={alVolver}>
           Anterior
         </Boton>
+        {alVerRutas && (
+          <Boton
+            className="flex-auto sm:ml-auto sm:flex-none"
+            onClick={alVerRutas}
+          >
+            Volver a las rutas
+          </Boton>
+        )}
         <Boton
           type="submit"
           variante="primario"
-          className="flex-auto sm:ml-auto sm:flex-none"
+          className={`flex-auto sm:flex-none ${alVerRutas ? '' : 'sm:ml-auto'}`}
           ocupado={generando}
         >
-          Generar rutas
+          {alVerRutas ? 'Generar de nuevo' : 'Generar rutas'}
         </Boton>
       </div>
     </form>

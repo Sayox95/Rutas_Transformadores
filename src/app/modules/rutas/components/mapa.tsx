@@ -66,6 +66,10 @@ export function Mapa({
     obs.observe(div.current);
     return () => {
       obs.disconnect();
+      // Detener animaciones antes de quitar el mapa: si no, Leaflet
+      // termina un zoom sobre un mapa que ya no existe.
+      m.stop();
+      m.off();
       m.remove();
       mapa.current = null;
     };
@@ -211,7 +215,7 @@ export function Mapa({
     const clave = `${[...visibles].sort().join(',')}|${diaElegido}`;
     if (clave !== encuadre.current && limites.isValid()) {
       encuadre.current = clave;
-      m.fitBounds(limites, { padding: [30, 30], maxZoom: 16 });
+      m.fitBounds(limites, { padding: [30, 30], maxZoom: 16, animate: false });
     }
   }, [
     plan,

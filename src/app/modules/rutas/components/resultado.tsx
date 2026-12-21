@@ -150,50 +150,56 @@ export function Resultado({
         </ul>
       )}
 
-      {/* Izquierda: volver atrás. Derecha: trabajar el resultado y, al
-          final, descargar (la acción principal). En teléfono van primero. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="order-2 flex w-full gap-2 sm:order-1 sm:w-auto">
-          <Boton className="flex-1 sm:flex-none" onClick={alVolver}>
-            <IconoAjustes />
-            Configuración
-          </Boton>
-          <Boton className="flex-1 sm:flex-none" onClick={alNuevo}>
-            <IconoArchivo />
-            Otro archivo
-          </Boton>
-        </div>
-        <div className="order-1 grid w-full grid-cols-2 gap-2 sm:order-2 sm:ml-auto sm:flex sm:w-auto">
-          {alEditar && !editando && (
-            <Boton onClick={() => setEditando(true)}>
-              <IconoLapiz />
-              Editar en el mapa
-            </Boton>
-          )}
-          {alDeshacer && !editando && (
-            <Boton onClick={alDeshacer} disabled={recalculando}>
-              <IconoDeshacer />
-              Deshacer
-            </Boton>
-          )}
+      {/* PC: a la izquierda, editar (y deshacer al lado); a la derecha,
+          salir del resultado y descargar, con Excel como acción principal.
+          Teléfono: Excel primero y a todo el ancho. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        {alEditar && !editando && (
           <Boton
-            onClick={() => exportarCsv(plan, encabezados, archivo)}
-            disabled={editando}
+            className="order-2 sm:order-1"
+            onClick={() => setEditando(true)}
           >
-            <IconoDescargar />
-            CSV
+            <IconoLapiz />
+            Editar en el mapa
           </Boton>
+        )}
+        {alDeshacer && !editando && (
           <Boton
-            variante="primario"
-            className="order-first col-span-2 sm:order-none"
-            ocupado={exportando}
-            disabled={editando}
-            onClick={excel}
+            className="order-3 sm:order-2"
+            onClick={alDeshacer}
+            disabled={recalculando}
           >
-            {!exportando && <IconoDescargar />}
-            Descargar Excel
+            <IconoDeshacer />
+            Deshacer
           </Boton>
-        </div>
+        )}
+        <span className="hidden sm:order-3 sm:block sm:flex-1" />
+        <Boton className="order-5 sm:order-4" onClick={alVolver}>
+          <IconoAjustes />
+          Configuración
+        </Boton>
+        <Boton className="order-6 sm:order-5" onClick={alNuevo}>
+          <IconoArchivo />
+          Otro archivo
+        </Boton>
+        <Boton
+          className="order-4 sm:order-6"
+          onClick={() => exportarCsv(plan, encabezados, archivo)}
+          disabled={editando}
+        >
+          <IconoDescargar />
+          CSV
+        </Boton>
+        <Boton
+          variante="primario"
+          className="order-1 col-span-2 sm:order-7"
+          ocupado={exportando}
+          disabled={editando}
+          onClick={excel}
+        >
+          {!exportando && <IconoDescargar />}
+          Descargar Excel
+        </Boton>
       </div>
 
       {puntosQuitados > 0 && !editando && (
