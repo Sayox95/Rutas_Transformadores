@@ -29,6 +29,11 @@ body,
     opacity: 1;
   }
 }
+@keyframes fundir {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes pulso {
   50% {
     opacity: 0.5;
@@ -40,6 +45,9 @@ body,
 .animar-subir {
   animation: subir 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.animar-fundir {
+  animation: fundir 160ms ease-out both;
+}
 .esqueleto {
   animation: pulso 1.6s ease-in-out infinite;
 }
@@ -47,6 +55,7 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .animar-aparecer,
   .animar-subir,
+  .animar-fundir,
   .esqueleto {
     animation: none;
   }

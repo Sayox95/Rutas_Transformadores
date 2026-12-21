@@ -165,7 +165,7 @@ export function Resultado({
         )}
         {alDeshacer && !editando && (
           <Boton
-            className="order-3 sm:order-2"
+            className="animar-aparecer order-3 sm:order-2"
             onClick={alDeshacer}
             disabled={recalculando}
           >
@@ -203,14 +203,14 @@ export function Resultado({
       </div>
 
       {puntosQuitados > 0 && !editando && (
-        <p className="text-xs text-slate-500">
+        <p className="animar-aparecer text-xs text-slate-500">
           {puntosQuitados} punto{puntosQuitados === 1 ? '' : 's'} quitado
           {puntosQuitados === 1 ? '' : 's'} en el mapa: no se descargan.
         </p>
       )}
 
       {alEditar && editando && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-3 py-2 text-sm">
+        <div className="animar-aparecer flex flex-wrap items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-3 py-2 text-sm">
           <>
             <span className="flex w-full items-center gap-1.5 text-xs font-medium text-teal-800 sm:w-auto">
               <IconoLapiz />
@@ -230,6 +230,7 @@ export function Resultado({
                 <select
                   value=""
                   disabled={recalculando}
+                  className="animar-aparecer rounded-lg border border-slate-300 px-2 py-2"
                   onChange={e =>
                     e.target.value &&
                     aplicar({
@@ -238,7 +239,6 @@ export function Resultado({
                       cuadrilla: Number(e.target.value),
                     })
                   }
-                  className="rounded-lg border border-slate-300 px-2 py-2"
                   aria-label="Pasar a cuadrilla"
                 >
                   <option value="">Pasar a…</option>
@@ -253,6 +253,7 @@ export function Resultado({
                 </select>
                 <Boton
                   variante="peligro"
+                  className="animar-aparecer"
                   disabled={recalculando}
                   onClick={() =>
                     aplicar({ tipo: 'quitar', grupos: [...seleccion] })
@@ -262,7 +263,7 @@ export function Resultado({
                 </Boton>
                 <button
                   type="button"
-                  className="text-slate-600 hover:underline"
+                  className="animar-aparecer text-slate-600 hover:underline"
                   onClick={() => setSeleccion(new Set())}
                 >
                   Limpiar

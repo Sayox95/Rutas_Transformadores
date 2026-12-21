@@ -261,13 +261,13 @@ export default function PaginaGenerar() {
                 <button
                   type="button"
                   onClick={() => setPaso(3)}
-                  className="rounded-full bg-teal-100 px-2.5 py-1 text-teal-800 underline-offset-2 hover:underline"
+                  className="rounded-full bg-teal-100 px-2.5 py-1 text-teal-800 underline-offset-2 transition-colors hover:bg-teal-200 hover:underline"
                 >
                   {i + 1}. {p}
                 </button>
               ) : (
                 <span
-                  className={`rounded-full px-2.5 py-1 ${
+                  className={`rounded-full px-2.5 py-1 transition-colors duration-300 ${
                     i === paso
                       ? 'bg-teal-700 text-white'
                       : i < paso
@@ -308,95 +308,100 @@ export default function PaginaGenerar() {
         )}
       </div>
 
-      {paso === 0 && (
-        <PasoArchivo
-          cargando={leyendo}
-          error={errorArchivo}
-          alElegir={f => cargar(f)}
-        />
-      )}
-
-      {paso === 1 && archivo && (
-        <>
-          <PasoColumnas
-            encabezados={archivo.encabezados}
-            filas={archivo.filas}
-            mapeo={mapeo}
-            alCambiar={setMapeo}
-            valorPrincipal={valorPrincipal}
-            alCambiarPrincipal={setValorPrincipal}
-            errores={erroresMapeo.length ? [] : errores}
-            totalPuntos={erroresMapeo.length ? 0 : puntos.length}
+      {/* Cada paso entra con un desvanecido corto. */}
+      <div key={paso} className="animar-aparecer space-y-4">
+        {paso === 0 && (
+          <PasoArchivo
+            cargando={leyendo}
+            error={errorArchivo}
+            alElegir={f => cargar(f)}
           />
-          {erroresMapeo.length > 0 && (
-            <ul className={`rounded-xl px-3 py-2 text-sm ${tonos.info}`}>
-              {erroresMapeo.map(e => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          )}
-          <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
-            <Boton className="flex-auto sm:flex-none" onClick={nuevo}>
-              Anterior
-            </Boton>
-            <Boton
-              variante="primario"
-              className="flex-auto sm:ml-auto sm:flex-none"
-              disabled={erroresMapeo.length > 0 || puntos.length === 0}
-              onClick={aConfiguracion}
-            >
-              Siguiente
-            </Boton>
-          </div>
-        </>
-      )}
+        )}
 
-      {paso === 2 && (
-        <PasoConfiguracion
-          inicial={config}
-          hayGrupos={hayGrupos}
-          generando={!!avance}
-          alVolver={() => setPaso(1)}
-          alGenerar={alGenerar}
-          alVerRutas={puedeVolver ? () => setPaso(3) : undefined}
-        />
-      )}
-
-      {paso === 3 && (
-        <>
-          {avance && (
-            <div className="mx-auto max-w-md space-y-2 py-16 text-center">
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
-                  style={{ width: `${avance.porcentaje}%` }}
-                />
-              </div>
-              <p className="text-sm text-slate-600">{avance.mensaje}</p>
-            </div>
-          )}
-          {error && (
-            <div className="mx-auto max-w-md space-y-3 py-10 text-center">
-              <p className={`rounded-lg px-3 py-2 text-sm ${tonos.error}`}>
-                {error}
-              </p>
-              <Boton onClick={() => setPaso(2)}>Volver</Boton>
-            </div>
-          )}
-          {plan && !avance && archivo && (
-            <Resultado
-              plan={plan}
-              encabezados={encabezados}
-              archivo={archivo.nombre}
-              alVolver={() => setPaso(2)}
-              alNuevo={nuevo}
-              alEditar={editar}
-              alDeshacer={puedeDeshacer ? deshacer : undefined}
-              recalculando={recalculando}
+        {paso === 1 && archivo && (
+          <>
+            <PasoColumnas
+              encabezados={archivo.encabezados}
+              filas={archivo.filas}
+              mapeo={mapeo}
+              alCambiar={setMapeo}
+              valorPrincipal={valorPrincipal}
+              alCambiarPrincipal={setValorPrincipal}
+              errores={erroresMapeo.length ? [] : errores}
+              totalPuntos={erroresMapeo.length ? 0 : puntos.length}
             />
-          )}
-        </>
-      )}
+            {erroresMapeo.length > 0 && (
+              <ul
+                className={`animar-aparecer rounded-xl px-3 py-2 text-sm ${tonos.info}`}
+              >
+                {erroresMapeo.map(e => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            )}
+            <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
+              <Boton className="flex-auto sm:flex-none" onClick={nuevo}>
+                Anterior
+              </Boton>
+              <Boton
+                variante="primario"
+                className="flex-auto sm:ml-auto sm:flex-none"
+                disabled={erroresMapeo.length > 0 || puntos.length === 0}
+                onClick={aConfiguracion}
+              >
+                Siguiente
+              </Boton>
+            </div>
+          </>
+        )}
+
+        {paso === 2 && (
+          <PasoConfiguracion
+            inicial={config}
+            hayGrupos={hayGrupos}
+            generando={!!avance}
+            alVolver={() => setPaso(1)}
+            alGenerar={alGenerar}
+            alVerRutas={puedeVolver ? () => setPaso(3) : undefined}
+          />
+        )}
+
+        {paso === 3 && (
+          <>
+            {avance && (
+              <div className="mx-auto max-w-md space-y-2 py-16 text-center">
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
+                    style={{ width: `${avance.porcentaje}%` }}
+                  />
+                </div>
+                <p className="text-sm text-slate-600">{avance.mensaje}</p>
+              </div>
+            )}
+            {error && (
+              <div className="animar-aparecer mx-auto max-w-md space-y-3 py-10 text-center">
+                <p className={`rounded-lg px-3 py-2 text-sm ${tonos.error}`}>
+                  {error}
+                </p>
+                <Boton onClick={() => setPaso(2)}>Volver</Boton>
+              </div>
+            )}
+            {plan && !avance && archivo && (
+              <Resultado
+                plan={plan}
+                encabezados={encabezados}
+                archivo={archivo.nombre}
+                alVolver={() => setPaso(2)}
+                alNuevo={nuevo}
+                alEditar={editar}
+                alDeshacer={puedeDeshacer ? deshacer : undefined}
+                recalculando={recalculando}
+              />
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

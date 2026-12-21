@@ -293,7 +293,7 @@ export function Mapa({
     <div className="relative h-full min-h-[320px] w-full">
       <div ref={div} className="h-full w-full rounded-2xl" />
       {dibujando && (
-        <div className="absolute inset-x-2 bottom-6 z-[1000] flex items-center gap-3 whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-xs shadow sm:text-sm">
+        <div className="animar-subir absolute inset-x-2 bottom-6 z-[1000] flex items-center gap-3 whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-xs shadow sm:text-sm">
           <span className="min-w-0 flex-1 truncate text-slate-600">
             {vertices.length < 3
               ? 'Toque las esquinas del área'

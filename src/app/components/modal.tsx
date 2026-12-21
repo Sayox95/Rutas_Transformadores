@@ -29,7 +29,7 @@ export function Modal({
   if (!abierto) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[2000] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
+      className="animar-fundir fixed inset-0 z-[2000] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
       onMouseDown={e => e.target === e.currentTarget && alCerrar()}
     >
       <div

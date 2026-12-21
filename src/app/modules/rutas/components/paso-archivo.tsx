@@ -50,7 +50,11 @@ export function PasoArchivo({ cargando, error, alElegir }: Props) {
         />
       </label>
       {error && (
-        <p className={`rounded-lg px-3 py-2 text-sm ${tonos.error}`}>{error}</p>
+        <p
+          className={`animar-aparecer rounded-lg px-3 py-2 text-sm ${tonos.error}`}
+        >
+          {error}
+        </p>
       )}
       <p className="text-center text-xs text-slate-500">
         El archivo se lee en este navegador y no se guarda.

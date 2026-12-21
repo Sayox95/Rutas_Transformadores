@@ -122,7 +122,7 @@ export function PasoConfiguracion({
               return (
                 <li
                   key={f.id}
-                  className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1.4fr_1fr_1fr_auto_auto] sm:items-start"
+                  className="animar-aparecer grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1.4fr_1fr_1fr_auto_auto] sm:items-start"
                 >
                   <Campo
                     etiqueta="Base"
@@ -178,7 +178,7 @@ export function PasoConfiguracion({
             })}
           </ul>
           {e.bases?.root?.message || e.bases?.message ? (
-            <p className="text-sm text-red-700">
+            <p className="animar-aparecer text-sm text-red-700">
               {e.bases?.root?.message ?? e.bases?.message}
             </p>
           ) : null}
@@ -323,21 +323,21 @@ export function PasoConfiguracion({
       </div>
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
-        <Boton className="flex-auto sm:flex-none" onClick={alVolver}>
-          Anterior
-        </Boton>
-        {alVerRutas && (
-          <Boton
-            className="flex-auto sm:ml-auto sm:flex-none"
-            onClick={alVerRutas}
-          >
+        {/* Desde las rutas solo se ajusta la configuración: se vuelve a
+            ellas, no a las columnas. */}
+        {alVerRutas ? (
+          <Boton className="flex-auto sm:flex-none" onClick={alVerRutas}>
             Volver a las rutas
+          </Boton>
+        ) : (
+          <Boton className="flex-auto sm:flex-none" onClick={alVolver}>
+            Anterior
           </Boton>
         )}
         <Boton
           type="submit"
           variante="primario"
-          className={`flex-auto sm:flex-none ${alVerRutas ? '' : 'sm:ml-auto'}`}
+          className="flex-auto sm:ml-auto sm:flex-none"
           ocupado={generando}
         >
           {alVerRutas ? 'Generar de nuevo' : 'Generar rutas'}
