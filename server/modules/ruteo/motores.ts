@@ -153,9 +153,86 @@ export function motorOsrm(): Motor {
   };
 }
 
+/**
+ * Llave de openrouteservice sin espacios ni saltos de línea que se cuelan al
+ * copiarla; vacía cuenta como que no hay.
+ */
+export const limpiarLlave = (llave: string | undefined) =>
+  llave?.trim() || undefined;
+
 /** Motores en orden de preferencia: openrouteservice si hay llave, luego OSRM. */
 export function motores(llave: string | undefined): Motor[] {
-  return llave ? [motorOrs(llave), motorOsrm()] : [motorOsrm()];
+  const limpia = limpiarLlave(llave);
+  return limpia ? [motorOrs(limpia), motorOsrm()] : [motorOsrm()];
+}
+
+export interface PruebaMotor {
+  ok: boolean;
+  /** Código HTTP, o null si no hubo respuesta (tiempo agotado, red). */
+  estado: number | null;
+  /** Explicación del motor (sin la llave), recortada. */
+  mensaje: string;
+  milisegundos: number;
+}
+
+/** Ruta corta en San Pedro Sula, para probar un motor (1 consulta). */
+const PRUEBA: Punto[] = [
+  [15.5042, -88.0251],
+  [15.5101, -88.0136],
+];
+
+async function probar(
+  url: string,
+  init: RequestInit,
+  llave?: string,
+): Promise<PruebaMotor> {
+  const inicio = Date.now();
+  try {
+    const r = await fetch(url, {
+      ...init,
+      headers: { 'User-Agent': AGENTE, ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(ESPERA_MS),
+    });
+    let mensaje = (await r.text()).slice(0, 300);
+    if (llave) mensaje = mensaje.split(llave).join('***');
+    return {
+      ok: r.ok,
+      estado: r.status,
+      mensaje: r.ok ? 'Respondió bien' : mensaje,
+      milisegundos: Date.now() - inicio,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      estado: null,
+      mensaje: e instanceof Error ? e.name + ': ' + e.message : 'Sin respuesta',
+      milisegundos: Date.now() - inicio,
+    };
+  }
+}
+
+/** Prueba real de openrouteservice: dice por qué falla si falla. */
+export function probarOrs(llave: string): Promise<PruebaMotor> {
+  return probar(
+    'https://api.openrouteservice.org/v2/directions/driving-car/geojson',
+    {
+      method: 'POST',
+      headers: { Authorization: llave, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        coordinates: PRUEBA.map(([lat, lon]) => [lon, lat]),
+      }),
+    },
+    llave,
+  );
+}
+
+/** Prueba real de OSRM de FOSSGIS. */
+export function probarOsrm(): Promise<PruebaMotor> {
+  const c = PRUEBA.map(([lat, lon]) => `${lon},${lat}`).join(';');
+  return probar(
+    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${c}?overview=false`,
+    {},
+  );
 }
 
 /** Prueba cada motor en orden; si ninguno responde, 502. */

@@ -1,1 +1,1 @@
-export { PermisosRutas } from '../../../shared/permisos';
+export { PermisosRutas, PermisosUsuarios } from '../../../shared/permisos';

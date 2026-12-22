@@ -4,7 +4,10 @@ import { sha256 } from '../../../plumbing/cripto';
 import { ApiError } from '../../../plumbing/http';
 import {
   conRespaldo,
+  limpiarLlave,
   motores,
+  probarOrs,
+  probarOsrm,
   type Motor,
   type ResultadoMatriz,
   type ResultadoTrazado,
@@ -75,7 +78,8 @@ function guardarCache(
 async function contarPedido(ctx: Contexto) {
   const yo = sesion(ctx);
   const porDia = numero(ctx.env.LIMITE_RUTEO_DIA, 2000);
-  const porMinuto = numero(ctx.env.LIMITE_RUTEO_MINUTO, 60);
+  // 40: lo que openrouteservice acepta por minuto en su plan gratuito.
+  const porMinuto = numero(ctx.env.LIMITE_RUTEO_MINUTO, 40);
   const dia = `d:${ctx.ahora.slice(0, 10)}`;
   const minuto = `m:${ctx.ahora.slice(0, 16)}`;
   const sumar = (periodo: string) =>
@@ -104,7 +108,7 @@ async function contarPedido(ctx: Contexto) {
 }
 
 /** Para pruebas: permite cambiar los motores. */
-export const fabrica = { motores };
+export const fabrica = { motores, probarOrs, probarOsrm };
 
 /** Matriz de tiempos (s) y distancias (m), desde la caché o el motor. */
 export async function matriz(ctx: Contexto, datos: DatosMatriz) {
@@ -135,4 +139,35 @@ export async function trazado(ctx: Contexto, datos: DatosTrazado) {
   );
   guardarCache(ctx, clave, 'trazado', datos.modo, motor, resultado);
   return { ...resultado, motor, cache: false };
+}
+
+/**
+ * Diagnóstico para el administrador: si el servidor tiene la llave de
+ * openrouteservice y qué contesta cada motor ahora. Nunca devuelve la llave.
+ * Gasta una consulta de cada motor y no pasa por la caché.
+ */
+export async function diagnostico(ctx: Contexto) {
+  const cruda = ctx.env.ORS_API_KEY;
+  const llave = limpiarLlave(cruda);
+  const [ors, osrm] = await Promise.all([
+    llave ? fabrica.probarOrs(llave) : Promise.resolve(null),
+    fabrica.probarOsrm(),
+  ]);
+  return {
+    llave: {
+      configurada: !!llave,
+      caracteres: llave?.length ?? 0,
+      teniaEspaciosOSaltos: !!cruda && cruda !== cruda.trim(),
+    },
+    openrouteservice: ors ?? {
+      ok: false,
+      estado: null,
+      mensaje:
+        'El servidor no tiene ORS_API_KEY: revise el secreto en Cloudflare y vuelva a publicar.',
+      milisegundos: 0,
+    },
+    osrm,
+    limitePorMinuto: numero(ctx.env.LIMITE_RUTEO_MINUTO, 40),
+    limitePorDia: numero(ctx.env.LIMITE_RUTEO_DIA, 2000),
+  };
 }

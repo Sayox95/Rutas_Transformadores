@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fabrica } from '../server/modules/ruteo/features/ruteo';
-import { motores, type Motor } from '../server/modules/ruteo/motores';
+import {
+  limpiarLlave,
+  motores,
+  probarOrs,
+  probarOsrm,
+  type Motor,
+} from '../server/modules/ruteo/motores';
 import { crearServidor } from './ayuda';
 
 type Servidor = Awaited<ReturnType<typeof crearServidor>>;
@@ -29,6 +35,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   fabrica.motores = motores;
+  fabrica.probarOrs = probarOrs;
+  fabrica.probarOsrm = probarOsrm;
   await s.cerrar();
 });
 
@@ -120,5 +128,93 @@ describe('ruteo', () => {
     const r = await s.pedir('POST', '/api/v1/ruteo/matriz', pedido(), cookie);
     expect(r.status).toBe(502);
     expect(JSON.stringify(r.datos)).not.toContain('llave');
+  });
+
+  it('limpia espacios y saltos de línea de la llave', () => {
+    expect(limpiarLlave('  abc123\n')).toBe('abc123');
+    expect(limpiarLlave('  \n')).toBeUndefined();
+    expect(limpiarLlave(undefined)).toBeUndefined();
+    expect(motores(' \n').map(m => m.nombre)).toEqual(['osrm']);
+    expect(motores(' llave ').map(m => m.nombre)).toEqual([
+      'openrouteservice',
+      'osrm',
+    ]);
+  });
+});
+
+describe('diagnóstico del motor', () => {
+  const bien = {
+    ok: true,
+    estado: 200,
+    mensaje: 'Respondió bien',
+    milisegundos: 5,
+  };
+
+  it('solo lo ve el administrador', async () => {
+    const { cookie } = await s.crearCuenta('ana', ['utcd_rutas_usuario']);
+    const r = await s.pedir(
+      'GET',
+      '/api/v1/ruteo/diagnostico',
+      undefined,
+      cookie,
+    );
+    expect(r.status).toBe(403);
+  });
+
+  it('dice si falta la llave, sin probar openrouteservice', async () => {
+    let probadaOrs = false;
+    fabrica.probarOrs = async () => ((probadaOrs = true), bien);
+    fabrica.probarOsrm = async () => bien;
+    const { cookie } = await s.crearCuenta('admin', [
+      'utcd_rutas_administrador',
+    ]);
+    const r = await s.pedir(
+      'GET',
+      '/api/v1/ruteo/diagnostico',
+      undefined,
+      cookie,
+    );
+    const d = r.datos as {
+      llave: { configurada: boolean };
+      openrouteservice: { ok: boolean; mensaje: string };
+      limitePorMinuto: number;
+    };
+    expect(d.llave.configurada).toBe(false);
+    expect(d.openrouteservice.ok).toBe(false);
+    expect(d.openrouteservice.mensaje).toContain('ORS_API_KEY');
+    expect(probadaOrs).toBe(false);
+    expect(d.limitePorMinuto).toBe(3);
+  });
+
+  it('nunca devuelve la llave', async () => {
+    await s.cerrar();
+    s = await crearServidor({ ORS_API_KEY: ' llave-secreta-123\n' });
+    let usada = '';
+    fabrica.probarOrs = async llave => ((usada = llave), bien);
+    fabrica.probarOsrm = async () => bien;
+    const { cookie } = await s.crearCuenta('admin', [
+      'utcd_rutas_administrador',
+    ]);
+    const r = await s.pedir(
+      'GET',
+      '/api/v1/ruteo/diagnostico',
+      undefined,
+      cookie,
+    );
+    const texto = JSON.stringify(r.datos);
+    expect(usada).toBe('llave-secreta-123');
+    expect(texto).not.toContain('llave-secreta');
+    const d = JSON.parse(texto) as {
+      llave: {
+        configurada: boolean;
+        caracteres: number;
+        teniaEspaciosOSaltos: boolean;
+      };
+    };
+    expect(d.llave).toEqual({
+      configurada: true,
+      caracteres: 17,
+      teniaEspaciosOSaltos: true,
+    });
   });
 });

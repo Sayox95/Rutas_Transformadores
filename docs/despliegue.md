@@ -106,9 +106,13 @@ repetir consultas.
    la llave → **Save**.
 3. Para que la tome: **Deployments** → en la publicación más reciente, menú
    `⋯` → **Retry deployment**.
+4. Para comprobarlo, con sesión de administrador abra
+   `https://utcd-rutas.pages.dev/api/v1/ruteo/diagnostico`. Debe decir
+   `"configurada": true` y, en `openrouteservice`, `"ok": true`. Si no, el
+   `mensaje` explica qué contestó el motor (nunca muestra la llave).
 
 Opcionales (los valores por defecto sirven): `LIMITE_RUTEO_DIA` (2000),
-`LIMITE_RUTEO_MINUTO` (60), `DIAS_CACHE_RUTEO` (7). Se agregan igual que la
+`LIMITE_RUTEO_MINUTO` (40), `DIAS_CACHE_RUTEO` (7). Se agregan igual que la
 llave.
 
 ## Paso 5. Crear el primer administrador (terminal, una sola vez)
