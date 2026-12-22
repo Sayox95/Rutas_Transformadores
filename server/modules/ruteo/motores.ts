@@ -28,6 +28,11 @@ export interface Motor {
 }
 
 const AGENTE = 'utcd-rutas/1.0';
+/**
+ * openrouteservice de HeiGIT. La dirección anterior (api.openrouteservice.org)
+ * se retiró el 24/11/2026 y responde 410; la llave es la misma.
+ */
+const ORS = 'https://api.heigit.org/openrouteservice/v2';
 const ESPERA_MS = 20_000;
 
 async function pedir(url: string, init: RequestInit = {}): Promise<unknown> {
@@ -56,19 +61,16 @@ export function motorOrs(llave: string): Motor {
   return {
     nombre: 'openrouteservice',
     async matriz(modo, puntos, origenes, destinos) {
-      const r = (await pedir(
-        `https://api.openrouteservice.org/v2/matrix/${perfil(modo)}`,
-        {
-          method: 'POST',
-          headers: cabeceras,
-          body: JSON.stringify({
-            locations: puntos.map(([lat, lon]) => [lon, lat]),
-            ...(origenes ? { sources: origenes } : {}),
-            ...(destinos ? { destinations: destinos } : {}),
-            metrics: ['duration', 'distance'],
-          }),
-        },
-      )) as {
+      const r = (await pedir(`${ORS}/matrix/${perfil(modo)}`, {
+        method: 'POST',
+        headers: cabeceras,
+        body: JSON.stringify({
+          locations: puntos.map(([lat, lon]) => [lon, lat]),
+          ...(origenes ? { sources: origenes } : {}),
+          ...(destinos ? { destinations: destinos } : {}),
+          metrics: ['duration', 'distance'],
+        }),
+      })) as {
         durations?: (number | null)[][];
         distances?: (number | null)[][];
       };
@@ -76,16 +78,13 @@ export function motorOrs(llave: string): Motor {
       return { duraciones: r.durations, distancias: r.distances };
     },
     async trazado(modo, puntos) {
-      const r = (await pedir(
-        `https://api.openrouteservice.org/v2/directions/${perfil(modo)}/geojson`,
-        {
-          method: 'POST',
-          headers: cabeceras,
-          body: JSON.stringify({
-            coordinates: puntos.map(([lat, lon]) => [lon, lat]),
-          }),
-        },
-      )) as {
+      const r = (await pedir(`${ORS}/directions/${perfil(modo)}/geojson`, {
+        method: 'POST',
+        headers: cabeceras,
+        body: JSON.stringify({
+          coordinates: puntos.map(([lat, lon]) => [lon, lat]),
+        }),
+      })) as {
         features?: {
           geometry: { coordinates: number[][] };
           properties: { summary: { duration?: number; distance?: number } };
@@ -193,7 +192,10 @@ async function probar(
       headers: { 'User-Agent': AGENTE, ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(ESPERA_MS),
     });
-    let mensaje = (await r.text()).slice(0, 300);
+    const cuerpo = await r.text();
+    // Si contesta una página HTML, basta con su título.
+    const titulo = /<title>([^<]*)<\/title>/i.exec(cuerpo)?.[1];
+    let mensaje = (titulo ?? cuerpo).trim().slice(0, 300);
     if (llave) mensaje = mensaje.split(llave).join('***');
     return {
       ok: r.ok,
@@ -214,7 +216,7 @@ async function probar(
 /** Prueba real de openrouteservice: dice por qué falla si falla. */
 export function probarOrs(llave: string): Promise<PruebaMotor> {
   return probar(
-    'https://api.openrouteservice.org/v2/directions/driving-car/geojson',
+    `${ORS}/directions/driving-car/geojson`,
     {
       method: 'POST',
       headers: { Authorization: llave, 'Content-Type': 'application/json' },
