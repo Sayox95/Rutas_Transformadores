@@ -256,7 +256,14 @@ export default function PaginaGenerar() {
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 p-4 sm:p-6">
+    // En el resultado se usa todo el ancho: el mapa necesita espacio.
+    <div
+      className={`mx-auto space-y-4 p-4 ${
+        paso === 3 && plan
+          ? 'max-w-none sm:px-5 sm:py-4'
+          : 'max-w-[1400px] sm:p-6'
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold">Generar rutas</h1>
         <ol className="flex flex-wrap items-center gap-1 text-xs">
