@@ -8,6 +8,8 @@ type Coord = [number, number];
 const BLOQUE = 50;
 
 const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Esperas antes de reintentar una consulta que el motor no respondió. */
+const REINTENTOS = [5_000, 15_000];
 
 /** Cuántas consultas respondió cada fuente, para el resumen del resultado. */
 export interface ResumenConsultas {
@@ -26,9 +28,13 @@ export function proveedorApi(
   alEsperar: (mensaje: string) => void,
 ): ProveedorRuteo & {
   agotado: () => boolean;
+  /** Tres consultas seguidas sin respuesta: el resto se estimó. */
+  caido: () => boolean;
   resumen: () => ResumenConsultas;
 } {
   let agotado = false;
+  let caido = false;
+  let fallasSeguidas = 0;
   const cuenta: ResumenConsultas = {
     porMotor: {},
     cache: 0,
@@ -46,11 +52,19 @@ export function proveedorApi(
     return r;
   }
 
+  /**
+   * Una consulta con reintentos. Límite por minuto: espera y sigue. Motor sin
+   * respuesta: reintenta tras 5 y 15 s. Si tres consultas seguidas fallan aun
+   * así, el resto se estima sin esperar más: el resultado ofrece reintentar.
+   */
   async function intentar<T>(fn: () => Promise<T>): Promise<T | null> {
-    if (agotado) return null;
-    for (let intento = 0; intento < 4; intento++) {
+    if (agotado || caido) return null;
+    let fallas = 0;
+    for (let intento = 0; intento < 8; intento++) {
       try {
-        return await fn();
+        const r = await fn();
+        fallasSeguidas = 0;
+        return r;
       } catch (e) {
         if (e instanceof ErrorApi && e.status === 429) {
           if (e.message.includes('minuto')) {
@@ -62,15 +76,26 @@ export function proveedorApi(
             continue;
           }
           agotado = true;
+          return null;
         }
-        return null;
+        // Un pedido mal formado no mejora reintentando.
+        if (e instanceof ErrorApi && e.status >= 400 && e.status < 500)
+          return null;
+        const espera = REINTENTOS[fallas++];
+        if (espera === undefined) break;
+        alEsperar(
+          `El motor de ruteo no responde; reintentando en ${espera / 1000} s…`,
+        );
+        await esperar(espera);
       }
     }
+    if (++fallasSeguidas >= 3) caido = true;
     return null;
   }
 
   return {
     agotado: () => agotado,
+    caido: () => caido,
     resumen: () => cuenta,
 
     async matriz(modo: ModoRuteo, puntos: Coord[]) {

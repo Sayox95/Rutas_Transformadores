@@ -94,6 +94,10 @@ export interface CuadrillaPlan {
   kmVehiculo: number;
   /** Trazado por día: [lat, lon]. */
   trazados: Coord[][];
+  /** El motor no respondió: orden y horarios salen de línea recta. */
+  tiemposEstimados: boolean;
+  /** El dibujo del mapa va en línea recta (orden y tiempos, por calle). */
+  trazadoEstimado: boolean;
 }
 
 export interface Plan {
@@ -103,6 +107,10 @@ export interface Plan {
   sumas: number[];
   dias: number;
   avisos: string[];
+  /** Con varias bases: el reparto entre bases se hizo en línea recta. */
+  basesEstimadas: boolean;
+  /** Algunas caminatas de grupo se ordenaron en línea recta. */
+  caminatasEstimadas: boolean;
 }
 
 export type Avance = (porcentaje: number, mensaje: string) => void;
@@ -127,6 +135,7 @@ export async function generarPlan(
   const grupos = construirGrupos(puntos, config.valorPrincipal);
 
   // Caminata dentro de cada grupo.
+  let caminatasEstimadas = false;
   const caminatas: { orden: number[]; minutos: number }[] = [];
   for (let gi = 0; gi < grupos.length; gi++) {
     const g = grupos[gi]!;
@@ -146,8 +155,7 @@ export async function generarPlan(
       'a_pie',
       coords,
     );
-    if (m.estimada && usarMotor)
-      avisos.add('Algunas caminatas se estimaron en línea recta.');
+    if (m.estimada && usarMotor) caminatasEstimadas = true;
     const orden = recorridoCerrado(
       m.segundos,
       g.principal,
@@ -170,14 +178,14 @@ export async function generarPlan(
   // Manejo desde cada base por carretera: en línea recta, una montaña
   // puede hacer parecer cerca una base que por calle queda lejos.
   let minutosBase = minutosEstimados(lugares, bases);
+  let basesEstimadas = false;
   if (bases.length > 1) {
     const t = await proveedor.tiempos(
       'vehiculo',
       bases.map(b => [b.lat, b.lon] as Coord),
       lugares.map(l => [l.lat, l.lon] as Coord),
     );
-    if (t.estimada)
-      avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
+    basesEstimadas = t.estimada;
     minutosBase = lugares.map((_, i) =>
       bases.map((_, b) => t.segundos[b]![i]! / 60),
     );
@@ -293,6 +301,8 @@ export async function generarPlan(
     ),
     dias: Math.max(0, ...cuadrillas.map(c => c.dias.length)),
     avisos: [...avisos],
+    basesEstimadas,
+    caminatasEstimadas,
   };
 }
 
@@ -324,6 +334,8 @@ async function armarCuadrilla(
       minutosViaje: 0,
       kmVehiculo: 0,
       trazados: [],
+      tiemposEstimados: false,
+      trazadoEstimado: false,
     };
   }
   const coords: Coord[] = [
@@ -331,8 +343,6 @@ async function armarCuadrilla(
     ...miembros.map(i => [lugares[i]!.lat, lugares[i]!.lon] as Coord),
   ];
   const m = await proveedor.matriz('vehiculo', coords);
-  if (m.estimada)
-    avisos.add('Algunos viajes en vehículo se estimaron en línea recta.');
   const viaje = m.segundos.map(f =>
     f.map(s => (s / 60) * config.factorTrafico),
   );
@@ -370,6 +380,7 @@ async function armarCuadrilla(
   }
 
   const trazados: Coord[][] = [];
+  let trazadoEstimado = false;
   for (const d of dias) {
     const secuencia: Coord[] = [
       coordBase,
@@ -381,7 +392,7 @@ async function armarCuadrilla(
       continue;
     }
     const t = await proveedor.trazado('vehiculo', secuencia);
-    if (t.estimado) avisos.add('Algunos trazados se muestran en línea recta.');
+    if (t.estimado) trazadoEstimado = true;
     trazados.push(t.geometria);
   }
 
@@ -401,6 +412,8 @@ async function armarCuadrilla(
     minutosViaje,
     kmVehiculo: metros / 1000,
     trazados,
+    tiemposEstimados: m.estimada,
+    trazadoEstimado,
   };
 }
 
@@ -435,6 +448,43 @@ export async function reorganizarPlan(
       tocadas.add(cambio.cuadrilla);
     }
   }
+  return reconstruir(plan, grupos, tocadas, avisos, config, proveedor);
+}
+
+/**
+ * Vuelve a consultar al motor solo las cuadrillas que quedaron en línea recta
+ * (sus paradas no cambian). Lo que ya respondió sale de la caché.
+ */
+export async function reintentarEstimadas(
+  plan: Plan,
+  config: ConfigPlan,
+  proveedor: ProveedorRuteo,
+): Promise<Plan> {
+  const tocadas = new Set(
+    plan.cuadrillas
+      .filter(c => c.tiemposEstimados || c.trazadoEstimado)
+      .map(c => c.indice),
+  );
+  const grupos = plan.grupos.map(g => ({ ...g }));
+  return reconstruir(
+    plan,
+    grupos,
+    tocadas,
+    new Set(plan.avisos),
+    config,
+    proveedor,
+  );
+}
+
+/** Rearma las cuadrillas indicadas con sus paradas actuales. */
+async function reconstruir(
+  plan: Plan,
+  grupos: GrupoPlan[],
+  tocadas: Set<number>,
+  avisos: Set<string>,
+  config: ConfigPlan,
+  proveedor: ProveedorRuteo,
+): Promise<Plan> {
   const nSumas = grupos[0]?.sumas.length ?? 0;
   const lugares = grupos.map(g => ({
     lat: g.puntos[g.principal]!.lat,
@@ -477,6 +527,8 @@ export async function reorganizarPlan(
     ),
     dias: Math.max(0, ...cuadrillas.map(c => c.dias.length)),
     avisos: [...avisos],
+    basesEstimadas: plan.basesEstimadas,
+    caminatasEstimadas: plan.caminatasEstimadas,
   };
 }
 

@@ -15,8 +15,10 @@ import { costo, recorridoCerrado, repartir } from '../shared/rutas/optimizar';
 import {
   generarPlan,
   proveedorEstimado,
+  reintentarEstimadas,
   reorganizarPlan,
   type ConfigPlan,
+  type ProveedorRuteo,
 } from '../shared/rutas/planificar';
 import { asignarBases } from '../shared/rutas/bases';
 import { dentroDePoligono } from '../shared/rutas/geo';
@@ -575,5 +577,49 @@ describe('edición en el mapa', () => {
     );
     expect(devuelto.grupos[mover[0]!]!.quitado).toBe(false);
     expect(devuelto.sumas).toEqual(plan.sumas);
+  });
+
+  it('marca las cuadrillas en línea recta y reintentar las corrige', async () => {
+    // Motor «real»: mismos números, pero responde (no estimado).
+    let consultas = 0;
+    const real: ProveedorRuteo = {
+      async matriz(modo, pts) {
+        consultas++;
+        return {
+          ...(await proveedorEstimado.matriz(modo, pts)),
+          estimada: false,
+        };
+      },
+      async tiempos(modo, o, d) {
+        return {
+          ...(await proveedorEstimado.tiempos(modo, o, d)),
+          estimada: false,
+        };
+      },
+      async trazado(modo, pts) {
+        return {
+          ...(await proveedorEstimado.trazado(modo, pts)),
+          estimado: false,
+        };
+      },
+    };
+    const c = { ...conf, trazados: true };
+    const caido = await generarPlan(puntos, c, proveedorEstimado);
+    expect(caido.cuadrillas.every(x => x.tiemposEstimados)).toBe(true);
+    expect(caido.cuadrillas.every(x => x.trazadoEstimado)).toBe(true);
+
+    const arreglado = await reintentarEstimadas(caido, c, real);
+    expect(arreglado.cuadrillas.some(x => x.tiemposEstimados)).toBe(false);
+    expect(arreglado.cuadrillas.some(x => x.trazadoEstimado)).toBe(false);
+    // Las mismas paradas en cada cuadrilla, solo se rehízo el cálculo.
+    for (const x of arreglado.cuadrillas)
+      expect([...x.grupos].sort()).toEqual(
+        [...caido.cuadrillas[x.indice]!.grupos].sort(),
+      );
+
+    // Sin nada estimado, reintentar no consulta al motor.
+    consultas = 0;
+    await reintentarEstimadas(arreglado, c, real);
+    expect(consultas).toBe(0);
   });
 });

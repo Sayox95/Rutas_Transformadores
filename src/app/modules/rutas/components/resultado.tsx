@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Dia } from '@shared/rutas/cronograma';
 import { aHora } from '@shared/rutas/fechas';
 import type { CambioPlan, Plan } from '@shared/rutas/planificar';
@@ -42,6 +43,17 @@ interface Props {
   recalculando?: boolean;
   /** Tiempo y fuentes de la última generación. */
   medicion?: Medicion | null;
+  /** Vuelve a pedir al motor las cuadrillas que quedaron en línea recta. */
+  alReintentar?: () => void;
+  /** Lo que pasa durante el recálculo (p. ej., esperando al motor). */
+  mensajeRecalculo?: string | null;
+}
+
+/** «A, B, C y 4 más» */
+function listaCorta(nombres: string[], tope = 8): string {
+  const cortos = nombres.map(n => n.replace('Cuadrilla ', ''));
+  if (cortos.length <= tope) return cortos.join(', ');
+  return `${cortos.slice(0, tope).join(', ')} y ${cortos.length - tope} más`;
 }
 
 const NOMBRE_MOTOR: Record<string, string> = {
@@ -77,6 +89,8 @@ export function Resultado({
   alDeshacer,
   recalculando = false,
   medicion,
+  alReintentar,
+  mensajeRecalculo,
 }: Props) {
   const avisar = useAvisos();
   const [editando, setEditando] = useState(false);
@@ -106,6 +120,11 @@ export function Resultado({
     }
   };
   const quitados = plan.grupos.filter(g => g.quitado);
+  const conTiempos = plan.cuadrillas.filter(c => c.tiemposEstimados);
+  const soloTrazo = plan.cuadrillas.filter(
+    c => !c.tiemposEstimados && c.trazadoEstimado,
+  );
+  const reintentables = conTiempos.length + soloTrazo.length;
   const puntosQuitados = quitados.reduce((s, g) => s + g.puntos.length, 0);
   const [visibles, setVisibles] = useState(
     () => new Set(plan.cuadrillas.map(c => c.indice)),
@@ -165,6 +184,73 @@ export function Resultado({
           </div>
         ))}
       </div>
+
+      {(conTiempos.length > 0 ||
+        plan.basesEstimadas ||
+        plan.caminatasEstimadas) && (
+        <div
+          role="alert"
+          className={`animar-aparecer space-y-2 rounded-xl border border-red-200 px-3 py-2.5 text-sm ${tonos.error}`}
+        >
+          <p className="font-semibold">
+            El motor de ruteo no respondió en todo el cálculo
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {conTiempos.length > 0 && (
+              <li>
+                {conTiempos.length === 1
+                  ? `La cuadrilla ${listaCorta(conTiempos.map(c => c.nombre))} tiene`
+                  : `Las cuadrillas ${listaCorta(conTiempos.map(c => c.nombre))} tienen`}{' '}
+                el orden y los horarios calculados en línea recta: pueden no ser
+                reales (por ejemplo, si hay un cerro o un río de por medio).
+              </li>
+            )}
+            {plan.basesEstimadas && (
+              <li>El reparto entre bases se hizo en línea recta.</li>
+            )}
+            {plan.caminatasEstimadas && (
+              <li>Algunas caminatas de grupo se ordenaron en línea recta.</li>
+            )}
+          </ul>
+          {(plan.basesEstimadas || plan.caminatasEstimadas) && (
+            <p className="text-xs">
+              Para corregir el reparto entre bases o las caminatas, use
+              Configuración → Generar de nuevo: lo que ya respondió el motor
+              sale de la caché.
+            </p>
+          )}
+          {alReintentar && reintentables > 0 && !editando && (
+            <Boton
+              variante="peligro"
+              onClick={alReintentar}
+              disabled={recalculando}
+            >
+              Reintentar con el motor
+            </Boton>
+          )}
+        </div>
+      )}
+
+      {conTiempos.length === 0 &&
+        soloTrazo.length > 0 &&
+        !plan.basesEstimadas &&
+        !plan.caminatasEstimadas && (
+          <div
+            className={`animar-aparecer flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2 text-sm ${tonos.aviso}`}
+          >
+            <span className="min-w-0 flex-1">
+              El dibujo en el mapa de{' '}
+              {soloTrazo.length === 1 ? 'la cuadrilla' : 'las cuadrillas'}{' '}
+              {listaCorta(soloTrazo.map(c => c.nombre))} va en línea recta. El
+              orden y los horarios sí son por calle.
+            </span>
+            {alReintentar && !editando && (
+              <Boton onClick={alReintentar} disabled={recalculando}>
+                Reintentar
+              </Boton>
+            )}
+          </div>
+        )}
 
       {plan.avisos.length > 0 && (
         <ul
@@ -319,23 +405,30 @@ export function Resultado({
         </div>
       )}
 
-      {/* Mientras se recalcula, nada se puede tocar. */}
-      {recalculando && (
-        <div
-          className="animar-aparecer fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px]"
-          role="alertdialog"
-          aria-modal="true"
-          aria-busy="true"
-          aria-label="Recalculando rutas"
-        >
-          <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-xl">
-            <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-teal-600 border-t-transparent motion-reduce:animate-none" />
-            <span className="text-sm font-medium text-slate-700">
-              Recalculando rutas…
-            </span>
-          </div>
-        </div>
-      )}
+      {/* Mientras se recalcula, nada se puede tocar (en <body>: cubre toda la ventana). */}
+      {recalculando &&
+        createPortal(
+          <div
+            className="animar-aparecer fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px]"
+            role="alertdialog"
+            aria-modal="true"
+            aria-busy="true"
+            aria-label="Recalculando rutas"
+          >
+            <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-xl">
+              <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-teal-600 border-t-transparent motion-reduce:animate-none" />
+              <span className="text-sm font-medium text-slate-700">
+                Recalculando rutas…
+                {mensajeRecalculo && (
+                  <span className="block text-xs font-normal text-slate-500">
+                    {mensajeRecalculo}
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-2">
@@ -412,6 +505,14 @@ export function Resultado({
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">
                     {c.nombre}
+                    {c.tiemposEstimados && (
+                      <span
+                        className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+                        title="El motor no respondió: orden y horarios en línea recta"
+                      >
+                        aproximada
+                      </span>
+                    )}
                     {plan.bases.length > 1 && (
                       <span className="font-normal text-slate-500">
                         {' '}

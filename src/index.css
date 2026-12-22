@@ -39,8 +39,11 @@ body,
     opacity: 0.5;
   }
 }
+/* «backwards» y no «both»: al terminar no queda un transform puesto, que
+   haría que un hijo «fixed» (p. ej., el bloqueo al recalcular) se mida
+   contra este elemento y no contra la ventana. */
 .animar-aparecer {
-  animation: aparecer 160ms ease-out both;
+  animation: aparecer 160ms ease-out backwards;
 }
 .animar-subir {
   animation: subir 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;

@@ -56,8 +56,13 @@ Se construye con los **lineamientos UTCD para la nube** (skill
 
 ## Motor de ruteo
 
-openrouteservice si existe el secreto `ORS_API_KEY`; si no responde, OSRM de
-FOSSGIS (`routing.openstreetmap.de`); si tampoco, línea recta × factor. La
+openrouteservice (`api.heigit.org/openrouteservice`) si existe el secreto
+`ORS_API_KEY`; si no responde, OSRM de FOSSGIS (`routing.openstreetmap.de`).
+Si ninguno responde, la app reintenta (5 y 15 s); tras tres consultas
+seguidas sin respuesta, el resto queda en línea recta × factor. Las cuadrillas
+así se marcan «aproximada» (aviso rojo, botón «Reintentar con el motor» que
+rehace solo esas, y «tiempos aproximados» en el Excel). Diagnóstico para
+administradores: `GET /api/v1/ruteo/diagnostico`. La
 llave nunca sale del servidor. Respuestas en caché en D1 (`cache_ruteo`, 7 días
 por defecto) y límite por cuenta (`uso_ruteo`). Variables opcionales:
 `LIMITE_RUTEO_DIA` (2000), `LIMITE_RUTEO_MINUTO` (40), `DIAS_CACHE_RUTEO` (7).

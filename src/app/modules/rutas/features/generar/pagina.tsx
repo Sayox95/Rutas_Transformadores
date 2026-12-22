@@ -101,6 +101,8 @@ export default function PaginaGenerar() {
     error,
     limpiar,
     editar,
+    reintentar,
+    mensajeRecalculo,
     deshacer,
     puedeDeshacer,
     recalculando,
@@ -396,6 +398,8 @@ export default function PaginaGenerar() {
                 alDeshacer={puedeDeshacer ? deshacer : undefined}
                 recalculando={recalculando}
                 medicion={medicion}
+                alReintentar={reintentar}
+                mensajeRecalculo={mensajeRecalculo}
               />
             )}
           </>

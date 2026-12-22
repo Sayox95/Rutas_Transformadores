@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   generarPlan,
+  reintentarEstimadas,
   reorganizarPlan,
   type CambioPlan,
   type ConfigPlan,
@@ -29,6 +30,7 @@ export function useGenerarRutas() {
   const [anteriores, setAnteriores] = useState<Plan[]>([]);
   const [recalculando, setRecalculando] = useState(false);
   const [medicion, setMedicion] = useState<Medicion | null>(null);
+  const [mensajeRecalculo, setMensajeRecalculo] = useState<string | null>(null);
 
   const generar = useCallback(async (puntos: Punto[], config: ConfigPlan) => {
     if (corriendo.current) return;
@@ -95,17 +97,41 @@ export function useGenerarRutas() {
           plan,
           cambio,
           config,
-          proveedorApi(() => {}),
+          proveedorApi(setMensajeRecalculo),
         );
         setAnteriores(a => [...a, plan].slice(-20));
         setPlan(nuevo);
       } finally {
         corriendo.current = false;
         setRecalculando(false);
+        setMensajeRecalculo(null);
       }
     },
     [plan],
   );
+
+  /** Vuelve a pedir al motor solo las cuadrillas que quedaron estimadas. */
+  const reintentar = useCallback(async () => {
+    const config = configUsada.current;
+    if (!plan || !config || corriendo.current) return;
+    corriendo.current = true;
+    setRecalculando(true);
+    const inicio = Date.now();
+    try {
+      const proveedor = proveedorApi(setMensajeRecalculo);
+      const nuevo = await reintentarEstimadas(plan, config, proveedor);
+      setAnteriores(a => [...a, plan].slice(-20));
+      setPlan(nuevo);
+      setMedicion({
+        ...proveedor.resumen(),
+        segundos: Math.round((Date.now() - inicio) / 1000),
+      });
+    } finally {
+      corriendo.current = false;
+      setRecalculando(false);
+      setMensajeRecalculo(null);
+    }
+  }, [plan]);
 
   const deshacer = useCallback(() => {
     const previo = anteriores[anteriores.length - 1];
@@ -122,6 +148,8 @@ export function useGenerarRutas() {
     error,
     limpiar,
     editar,
+    reintentar,
+    mensajeRecalculo,
     deshacer,
     puedeDeshacer: anteriores.length > 0,
     recalculando,

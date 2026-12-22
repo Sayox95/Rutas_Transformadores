@@ -115,7 +115,8 @@ export function filasResumen(plan: Plan, enc: Encabezados) {
     baseDeFila.push(c.base);
     filas.push([
       c.nombre,
-      'Total',
+      // Quien lea el Excel debe saber que esos horarios no son por calle.
+      c.tiemposEstimados ? 'Total (tiempos aproximados)' : 'Total',
       '',
       '',
       '',
